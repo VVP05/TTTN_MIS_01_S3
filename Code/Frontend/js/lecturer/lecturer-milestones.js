@@ -2,10 +2,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let milestoneList = [];
     let deleteTargetId = null;
+    let selectedSemesterId = "";
 
     // DOM ELEMENTS
     const tableBody = document.getElementById("milestoneTableBody");
     const searchInput = document.getElementById("searchInput");
+    const semesterFilter = document.getElementById("semesterFilter");
     const statusFilter = document.getElementById("statusFilter");
     const resetFilterBtn = document.getElementById("resetFilterBtn");
 
@@ -67,15 +69,44 @@ document.addEventListener("DOMContentLoaded", () => {
         })[character]);
     }
 
+    function renderSemesterOptions(semesters = [], activeId = null, hasLegacy = false) {
+        if (!semesterFilter) return;
+        const options = [];
+        if (semesters.length === 0) {
+            options.push(`<option value="legacy">Mặc định (Chưa có học kỳ)</option>`);
+        } else {
+            semesters.forEach(sem => {
+                const label = sem.is_active ? `${sem.name} (Đang mở)` : sem.name;
+                options.push(`<option value="${escapeHtml(sem._id)}">${escapeHtml(label)}</option>`);
+            });
+            if (hasLegacy) {
+                options.push(`<option value="legacy">Mốc cũ (Trước khi chia học kỳ)</option>`);
+            }
+        }
+        semesterFilter.innerHTML = options.join("");
+        const resolved = selectedSemesterId || (activeId ? String(activeId) : (semesters[0]?._id ? String(semesters[0]._id) : "legacy"));
+        selectedSemesterId = resolved;
+        semesterFilter.value = resolved;
+    }
+
     async function loadMilestones() {
         try {
-            const result = await requestMilestones("/lecturer");
+            const query = selectedSemesterId ? `?semesterId=${encodeURIComponent(selectedSemesterId)}` : "";
+            const result = await requestMilestones(`/lecturer${query}`);
             milestoneList = result.data || [];
+            renderSemesterOptions(result.semesters || [], result.semesterId, result.hasLegacyMilestones);
             updateSummaryCards();
             handleFilter();
         } catch (error) {
             notify(error.message);
         }
+    }
+
+    if (semesterFilter) {
+        semesterFilter.addEventListener("change", () => {
+            selectedSemesterId = semesterFilter.value;
+            loadMilestones();
+        });
     }
 
     function updateSummaryCards() {
@@ -343,7 +374,8 @@ document.addEventListener("DOMContentLoaded", () => {
             name: milestoneNameInput.value.trim(),
             desc: milestoneDescInput ? milestoneDescInput.value.trim() : "",
             startDate: startDateInput.value,
-            endDate: endDateInput.value
+            endDate: endDateInput.value,
+            semesterId: selectedSemesterId || undefined
         };
 
         saveMilestoneBtn.disabled = true;

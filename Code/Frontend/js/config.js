@@ -312,3 +312,22 @@ document.addEventListener("click", event => {
         window.logoutSession();
     }
 }, true);
+
+window.renderLecturerSemesterOptions = function (selectEl, semesters = [], selectedSemesterId = "") {
+    if (!selectEl) return selectedSemesterId || "";
+    const escapeHtml = val => String(val || "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[ch]);
+
+    const options = (Array.isArray(semesters) ? semesters : []).map(sem => {
+        const label = sem.is_active ? `${sem.name} (Đang mở)` : sem.name;
+        return `<option value="${escapeHtml(sem._id)}">${escapeHtml(label)}</option>`;
+    });
+    options.push(`<option value="all">Tất cả học kỳ</option>`);
+    selectEl.innerHTML = options.join("");
+
+    const activeSem = (semesters || []).find(s => s.is_active) || semesters?.[0];
+    const resolved = selectedSemesterId || (activeSem?._id ? String(activeSem._id) : "all");
+    selectEl.value = resolved;
+    return resolved;
+};

@@ -43,9 +43,16 @@ function getTopicMilestoneProgress(topics, milestones, submissions, now = new Da
     return new Map(topics.map(topic => {
         const topicId = String(topic._id);
         const lecturerCode = String(topic.lecturer_code || '').toUpperCase();
-        const topicMilestones = milestones
-            .filter(milestone => String(milestone.lecturerCode || '').toUpperCase() === lecturerCode)
-            .sort((left, right) => Number(left.step) - Number(right.step));
+        const topicSemesterId = topic.semester_id ? String(topic.semester_id) : null;
+        const lecturerMilestones = milestones
+            .filter(milestone => String(milestone.lecturerCode || '').toUpperCase() === lecturerCode);
+        const semesterMatched = topicSemesterId
+            ? lecturerMilestones.filter(milestone => milestone.semesterId && String(milestone.semesterId) === topicSemesterId)
+            : [];
+        const topicMilestones = (semesterMatched.length
+            ? semesterMatched
+            : lecturerMilestones.filter(milestone => !milestone.semesterId)
+        ).sort((left, right) => Number(left.step) - Number(right.step));
         const submittedByStep = submissionsByTopic.get(topicId) || new Map();
         let completed = 0;
         let late = 0;

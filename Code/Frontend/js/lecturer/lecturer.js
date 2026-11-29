@@ -51,54 +51,79 @@ document.addEventListener("DOMContentLoaded", async () => {
     const lecturerCode = user.userCode || user.user_code || user.lecturerCode || user.lecturer_code;
     if (lecturerCode) loadLecturerAnnouncements(lecturerCode, token);
 
-    try {
-        const response = await apiFetch(window.APP_CONFIG.API_BASE_URL + "/api/v1/lecturer/dashboard", {
-            method: "GET",
-            headers: {
-                "Authorization": `Bearer ${token}`,
-                "Content-Type": "application/json"
-            }
-        });
+    const semesterFilter = document.getElementById("semesterFilter");
+    let selectedSemesterId = "";
 
-        if (response.status === 401 || response.status === 403) {
-            showAppNotification("Phiên đăng nhập đã hết hạn hoặc không có quyền truy cập!");
-            handleLogout();
-            return;
-        }
+    async function loadDashboardData() {
+        try {
+            const query = selectedSemesterId ? `?semesterId=${encodeURIComponent(selectedSemesterId)}` : "";
+            const response = await apiFetch(window.APP_CONFIG.API_BASE_URL + `/api/v1/lecturer/dashboard${query}`, {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            });
 
-        if (!response.ok) {
-            console.error(`Lỗi HTTP Server: Status ${response.status}`);
-            return;
-        }
-
-        const result = await response.json();
-
-        if (result.success && result.data) {
-            const { 
-                user: apiUser, 
-                stats, 
-                milestoneProgress, 
-                topicDistribution,
-                recentRegistrations,
-                upcomingDeadlines 
-            } = result.data;
-
-            if (apiUser) {
-                displayUserFromStorage(apiUser);
+            if (response.status === 401 || response.status === 403) {
+                showAppNotification("Phiên đăng nhập đã hết hạn hoặc không có quyền truy cập!");
+                handleLogout();
+                return;
             }
 
-            renderKPIs(stats);
-            renderUrgentTasks(stats, upcomingDeadlines);
-            renderProgressChart(milestoneProgress);
-            renderCategoryChart(topicDistribution);
-            renderRecentRegistrations(recentRegistrations);
-            renderUpcomingDeadlines(upcomingDeadlines);
-        } else {
-            console.error("API trả về lỗi:", result.message);
+            if (!response.ok) {
+                console.error(`Lỗi HTTP Server: Status ${response.status}`);
+                return;
+            }
+
+            const result = await response.json();
+
+            if (result.success && result.data) {
+                const { 
+                    user: apiUser, 
+                    stats, 
+                    milestoneProgress, 
+                    topicDistribution,
+                    recentRegistrations,
+                    upcomingDeadlines,
+                    semesters,
+                    selectedSemesterId: serverSemesterId
+                } = result.data;
+
+                if (semesterFilter && Array.isArray(semesters)) {
+                    selectedSemesterId = window.renderLecturerSemesterOptions?.(
+                        semesterFilter,
+                        semesters,
+                        selectedSemesterId || serverSemesterId
+                    ) || selectedSemesterId;
+                }
+
+                if (apiUser) {
+                    displayUserFromStorage(apiUser);
+                }
+
+                renderKPIs(stats);
+                renderUrgentTasks(stats, upcomingDeadlines);
+                renderProgressChart(milestoneProgress);
+                renderCategoryChart(topicDistribution);
+                renderRecentRegistrations(recentRegistrations);
+                renderUpcomingDeadlines(upcomingDeadlines);
+            } else {
+                console.error("API trả về lỗi:", result.message);
+            }
+        } catch (error) {
+            console.error("Lỗi kết nối API Backend:", error);
         }
-    } catch (error) {
-        console.error("Lỗi kết nối API Backend:", error);
     }
+
+    if (semesterFilter) {
+        semesterFilter.addEventListener("change", () => {
+            selectedSemesterId = semesterFilter.value;
+            loadDashboardData();
+        });
+    }
+
+    await loadDashboardData();
 });
 
 async function loadLecturerAnnouncements(lecturerCode, token) {

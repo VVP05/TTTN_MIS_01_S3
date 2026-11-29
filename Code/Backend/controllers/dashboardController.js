@@ -9,6 +9,7 @@ const Milestone = require('../models/Milestone');
 const { getTopicMilestoneProgress, getMilestoneProgressSeries } = require('../services/milestoneProgress');
 const { getLecturerGroupCount } = require('../services/lecturerQuota');
 const getSemesterRegistrationRange = require('../utils/semesterRegistrationRange');
+const { resolveSemesterScope } = require('../utils/semesterScope');
 
 // Kết nối linh hoạt vào Collection 'meetings'
 const MeetingModel = mongoose.models.Meeting || 
@@ -293,10 +294,16 @@ exports.getLecturerDashboard = async (req, res) => {
         }
 
         const lecturerFilter = lecturerConditions.length > 0 ? { $or: lecturerConditions } : { _id: null };
-
-        const sampleTopic = await Topic.findOne(lecturerFilter).lean() || await Topic.findOne().lean();
-        console.log("2. Sample Topic tìm thấy:", sampleTopic);
-        console.log("===================================================\n");
+        const semesterScope = await resolveSemesterScope(req.query.semesterId);
+        const scopedLecturerTopicFilter = Object.keys(semesterScope.topicSemesterQuery).length > 0
+            ? { $and: [lecturerFilter, semesterScope.topicSemesterQuery] }
+            : lecturerFilter;
+        const scopedTopicIds = Object.keys(semesterScope.topicSemesterQuery).length > 0
+            ? await Topic.find(scopedLecturerTopicFilter).distinct('_id')
+            : null;
+        const scopedMeetingFilter = scopedTopicIds !== null
+            ? { $and: [lecturerFilter, { topic_id: { $in: scopedTopicIds } }] }
+            : lecturerFilter;
 
         // TRUY VẤN SONG SONG BẰNG PROMISE.ALL
         const [
@@ -304,7 +311,7 @@ exports.getLecturerDashboard = async (req, res) => {
             approvedTopics,
             pendingTopics,
             revisionTopics,
-            assignedGroups,
+            assignedGroupsRaw,
             unreadNotifications,
             categoryStats,
             recentTopics,
@@ -318,21 +325,21 @@ exports.getLecturerDashboard = async (req, res) => {
 
             Topic.countDocuments({
                 $and: [
-                    lecturerFilter,
+                    scopedLecturerTopicFilter,
                     { status: { $regex: /^(approved|da_duyet|đã duyệt|đã phê duyệt|1)$/i } }
                 ]
             }).catch(err => { console.error("Lỗi đếm approvedTopics:", err.message); return 0; }),
 
             Topic.countDocuments({
                 $and: [
-                    lecturerFilter,
+                    scopedLecturerTopicFilter,
                     { status: { $regex: /^(pending|cho_duyet|chờ duyệt|0)$/i } }
                 ]
             }).catch(err => { console.error("Lỗi đếm pendingTopics:", err.message); return 0; }),
 
             Topic.countDocuments({
                 $and: [
-                    lecturerFilter,
+                    scopedLecturerTopicFilter,
                     { status: { $regex: /^(need_revision|revision|yeu_cau_sua|yêu cầu sửa|2)$/i } }
                 ]
             }).catch(err => { console.error("Lỗi đếm revisionTopics:", err.message); return 0; }),
@@ -350,11 +357,11 @@ exports.getLecturerDashboard = async (req, res) => {
             }).catch(() => 0),
 
             Topic.aggregate([
-                { $match: lecturerFilter },
+                { $match: scopedLecturerTopicFilter },
                 { $group: { _id: "$category", count: { $sum: 1 } } }
             ]).catch(() => []),
 
-            Topic.find(lecturerFilter)
+            Topic.find(scopedLecturerTopicFilter)
                 .sort({ createdAt: -1 })
                 .limit(5)
                 .lean()
@@ -363,6 +370,7 @@ exports.getLecturerDashboard = async (req, res) => {
             Submission.find({
                 $and: [
                     lecturerFilter,
+                    ...(scopedTopicIds !== null ? [{ topic_id: { $in: scopedTopicIds } }] : []),
                     { $or: [{ due_date: { $gte: now } }, { dueDate: { $gte: now } }] }
                 ]
             })
@@ -373,7 +381,7 @@ exports.getLecturerDashboard = async (req, res) => {
 
             MeetingModel.find({
                 $and: [
-                    lecturerFilter,
+                    scopedMeetingFilter,
                     {
                         $or: [
                             { meeting_date: { $gte: now } },
@@ -394,7 +402,7 @@ exports.getLecturerDashboard = async (req, res) => {
 
             Topic.find({
                 $and: [
-                    lecturerFilter,
+                    scopedLecturerTopicFilter,
                     { status: { $regex: /^(approved|da_duyet|đã duyệt|đã phê duyệt|1)$/i } },
                     { leader_code: { $exists: true, $nin: [null, ''] } }
                 ]
@@ -403,9 +411,14 @@ exports.getLecturerDashboard = async (req, res) => {
                 .catch(() => [])
         ]);
 
+        const assignedGroups = semesterScope.selectedSemesterId === 'all'
+            ? assignedGroupsRaw
+            : approvedTopics;
+
         const progressMilestones = await Milestone.find({
             lecturerCode,
-            topicId: null
+            topicId: null,
+            ...semesterScope.milestoneSemesterQuery
         }).sort({ step: 1 }).lean();
         const progressSubmissions = await Submission.find({
             topic_id: { $in: (activeTopicsForProgress || []).map(topic => topic._id) },
@@ -560,7 +573,9 @@ exports.getLecturerDashboard = async (req, res) => {
                 milestoneProgress,
                 topicDistribution,
                 recentRegistrations,
-                upcomingDeadlines
+                upcomingDeadlines,
+                semesters: semesterScope.semesters,
+                selectedSemesterId: semesterScope.selectedSemesterId
             }
         });
 

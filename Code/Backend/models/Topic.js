@@ -93,7 +93,14 @@ const topicSchema = new mongoose.Schema({
     feedback: { 
         type: String, 
         default: '' 
-    }             // Nhận xét của GV khi duyệt/yêu cầu sửa/từ chối
+    },            // Nhận xét của GV khi duyệt/yêu cầu sửa/từ chối
+
+    // 7. HỌC KỲ / KHÓA THỰC TẬP
+    semester_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Semester',
+        default: null
+    }
 
 }, { timestamps: true });
 

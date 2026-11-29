@@ -3,6 +3,7 @@ const Topic = require("../models/Topic");
 const User = require("../models/User");
 const Semester = require("../models/Semester"); // Import Model Semester để lấy cấu hình từ Admin
 const { notifyUsers, notifyTopicStudents } = require("../services/notificationService");
+const { resolveSemesterScope } = require("../utils/semesterScope");
 const isValidDateOnly = value => {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const date = new Date(`${value}T00:00:00.000Z`);
@@ -573,13 +574,16 @@ exports.getLecturerMeetings = async (req, res) => {
             return res.status(403).json({ success: false, message: 'Bạn chỉ có thể xem lịch hướng dẫn của mình.' });
         }
 
-        const meetings = await Meeting.find({ 
+        const semesterScope = await resolveSemesterScope(req.query.semesterId);
+        const rawMeetings = await Meeting.find({ 
             lecturer_code: userCodePattern(lecturerCode),
             status: { $ne: "CANCELLED" },
             source: { $ne: "LECTURER" } // Chỉ hiển thị các yêu cầu đặt lịch từ sinh viên
         })
-        .populate("topic_id", "title group_code") // Lấy thêm Tên đề tài & Mã nhóm từ bảng Topic
+        .populate("topic_id", "title group_code semester_id") // Lấy thêm Tên đề tài, Mã nhóm & Học kỳ từ bảng Topic
         .sort({ meeting_date: 1, time_start: 1 });
+
+        const meetings = rawMeetings.filter(m => semesterScope.matchesTopicSemester(m.topic_id));
 
         const studentCodes = [...new Set(meetings.map(m => m.student_code).filter(Boolean))];
         const studentUsers = studentCodes.length > 0 ? await User.find({
@@ -595,7 +599,12 @@ exports.getLecturerMeetings = async (req, res) => {
             return obj;
         });
 
-        res.status(200).json({ success: true, data: enrichedMeetings });
+        res.status(200).json({
+            success: true,
+            semesters: semesterScope.semesters,
+            selectedSemesterId: semesterScope.selectedSemesterId,
+            data: enrichedMeetings
+        });
     } catch (error) {
         res.status(500).json({ success: false, message: "Lỗi lấy danh sách lịch hẹn!", error: error.message });
     }

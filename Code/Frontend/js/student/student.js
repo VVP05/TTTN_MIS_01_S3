@@ -251,8 +251,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             // Thống nhất cách viết Học kỳ & đồng bộ tên học kỳ từ CSDL
             const semesterText = document.getElementById("heroSemesterText");
             if (semesterText) {
-                if (data.semester?.name) {
-                    let semName = String(data.semester.name).replace(/Học kì/g, "Học kỳ");
+                const approvedTopicSemester = studentRegisteredTopicData?.status === "APPROVED"
+                    ? studentRegisteredTopicData.semester_name
+                    : null;
+                const displaySemesterName = approvedTopicSemester || data.semester?.name;
+                if (displaySemesterName) {
+                    let semName = String(displaySemesterName).replace(/Học kì/g, "Học kỳ");
                     semesterText.textContent = semName;
                 } else {
                     semesterText.textContent = "Chưa có học kỳ";
@@ -1595,6 +1599,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 
                 if (topic && topic.status) {
                     studentRegisteredTopicData = topic;
+                    if (topic.status === "APPROVED" && topic.semester_name) {
+                        const semesterText = document.getElementById("heroSemesterText");
+                        if (semesterText) {
+                            semesterText.textContent = String(topic.semester_name).replace(/Học kì/g, "Học kỳ");
+                        }
+                    }
                     studentHasRegisteredTopic = ["PENDING", "APPROVED", "NEED_REVISION", "JOIN_ACCEPTED"].includes(topic.status);
 
                     // Cập nhật Stepper theo trạng thái thực tế

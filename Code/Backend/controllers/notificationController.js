@@ -24,14 +24,37 @@ exports.getNotifications = async (req, res) => {
             return res.status(403).json({ success: false, message: 'Bạn không có quyền xem thông báo này.' });
         }
 
-        const notifications = await Notification.find({
-            status: 'published',
-            $or: [
-                { recipient_code: studentCode },
-                { recipient_code: null, target: { $in: ['all', 'students'] } }
-            ]
-        }).sort({ createdAt: -1 });
-        const result = notifications.map(notification => {
+        const escapedStudentCode = studentCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const studentCodePattern = new RegExp(`^${escapedStudentCode}$`, 'i');
+        const [notifications, approvedTopic] = await Promise.all([
+            Notification.find({
+                status: 'published',
+                $or: [
+                    { recipient_code: studentCode },
+                    { recipient_code: null, target: { $in: ['all', 'students'] } }
+                ]
+            }).sort({ createdAt: -1 }),
+            Topic.findOne({
+                status: 'APPROVED',
+                $or: [
+                    { leader_code: studentCodePattern },
+                    { member2_code: studentCodePattern },
+                    { member3_code: studentCodePattern }
+                ]
+            }).select('semester_id').lean()
+        ]);
+
+        const approvedSemesterId = approvedTopic?.semester_id ? String(approvedTopic.semester_id) : '';
+        const visibleNotifications = approvedTopic
+            ? notifications.filter(notification => {
+                const eventKey = String(notification.event_key || '');
+                if (!eventKey.startsWith('semester-registration-open:')) return true;
+                const eventSemesterId = eventKey.split(':')[1] || '';
+                return approvedSemesterId !== '' && eventSemesterId === approvedSemesterId;
+            })
+            : notifications;
+
+        const result = visibleNotifications.map(notification => {
             const item = notification.toObject();
             item.is_read = item.read_by.includes(studentCode);
             if (item.target === 'students' && ['Quản Trị Viên', 'Admin Hệ thống'].includes(item.sender_name)) {

@@ -7,6 +7,7 @@ let allTopicsData = {
     approved: [],
     myPool: []
 };
+let selectedSemesterId = "";
 // Biến tạm lưu trữ ID đề tài và hành động đang thao tác trong Modal
 let currentSelectedTopicId = null;
 let currentActionType = null; // 'APPROVE' | 'REJECT' | 'REVISION'
@@ -101,9 +102,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 4. LẮNG NGHE LỌC & TÌM KIẾM
     const searchInput = document.getElementById("searchTopicInput");
+    const semesterFilter = document.getElementById("semesterFilter");
     const categoryFilter = document.getElementById("categoryFilter");
     const clearFilterBtn = document.getElementById("btnClearFilters");
 
+    if (semesterFilter) {
+        semesterFilter.addEventListener("change", () => {
+            selectedSemesterId = semesterFilter.value;
+            loadLecturerTopics(lecturerCode, token);
+        });
+    }
     if (searchInput) searchInput.addEventListener("input", filterAndRender);
     if (categoryFilter) categoryFilter.addEventListener("change", filterAndRender);
 
@@ -124,7 +132,8 @@ document.addEventListener("DOMContentLoaded", () => {
  */
 async function loadLecturerTopics(lecturerCode, token) {
     try {
-        const response = await apiFetch(`${API_BASE_URL}/lecturer/${lecturerCode}`, {
+        const query = selectedSemesterId ? `?semesterId=${encodeURIComponent(selectedSemesterId)}` : "";
+        const response = await apiFetch(`${API_BASE_URL}/lecturer/${lecturerCode}${query}`, {
             headers: {
                 "Authorization": `Bearer ${token}`
             }
@@ -132,6 +141,14 @@ async function loadLecturerTopics(lecturerCode, token) {
         const result = await response.json();
 
         if (response.ok && result.success) {
+            const semesterFilter = document.getElementById("semesterFilter");
+            if (semesterFilter && Array.isArray(result.semesters)) {
+                selectedSemesterId = window.renderLecturerSemesterOptions?.(
+                    semesterFilter,
+                    result.semesters,
+                    selectedSemesterId || result.selectedSemesterId
+                ) || selectedSemesterId;
+            }
             allTopicsData = {
                 pending: result.data.pending || [],
                 approved: result.data.approved || [],

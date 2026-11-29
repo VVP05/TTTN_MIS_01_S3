@@ -3,6 +3,7 @@
 const API_BASE_URL = window.APP_CONFIG.API_BASE_URL + '/api/topics';
 const NOTIFICATION_API_URL = window.APP_CONFIG.API_BASE_URL + '/api/notifications/lecturer';
 let allGroupsData = [];
+let selectedSemesterId = "";
 let lecturerUnreadByTopic = new Map();
 
 let notifyRecipients = [];
@@ -58,8 +59,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 3. EVENT TÌM KIẾM & LỌC TRẠNG THÁI
     const searchInput = document.getElementById("searchGroupInput");
+    const semesterFilter = document.getElementById("semesterFilter");
     const statusFilter = document.getElementById("statusFilter");
     const btnClearFilters = document.getElementById("btnClearGroupFilters");
+
+    if (semesterFilter) {
+        semesterFilter.addEventListener("change", () => {
+            selectedSemesterId = semesterFilter.value;
+            loadLecturedGroups(lecturerCode);
+        });
+    }
 
     if (searchInput) {
         searchInput.addEventListener("input", () => {
@@ -225,7 +234,8 @@ async function loadLecturedGroups(lecturerCode) {
 
     try {
         const auth = JSON.parse(sessionStorage.getItem("activeAuth") || "null");
-        const response = await apiFetch(`${API_BASE_URL}/lecturer/${lecturerCode}`, {
+        const query = selectedSemesterId ? `?semesterId=${encodeURIComponent(selectedSemesterId)}` : "";
+        const response = await apiFetch(`${API_BASE_URL}/lecturer/${lecturerCode}${query}`, {
             headers: { Authorization: `Bearer ${auth?.token || ''}` }
         });
         const result = await response.json();
@@ -233,6 +243,14 @@ async function loadLecturedGroups(lecturerCode) {
         console.log("=== [DEBUG] DỮ LIỆU THÔ TỪ BACKEND ===", result);
 
         if (response.ok && result.success) {
+            const semesterFilter = document.getElementById("semesterFilter");
+            if (semesterFilter && Array.isArray(result.semesters)) {
+                selectedSemesterId = window.renderLecturerSemesterOptions?.(
+                    semesterFilter,
+                    result.semesters,
+                    selectedSemesterId || result.selectedSemesterId
+                ) || selectedSemesterId;
+            }
             let rawData = [];
 
             // Nhận diện linh hoạt cấu trúc trả về

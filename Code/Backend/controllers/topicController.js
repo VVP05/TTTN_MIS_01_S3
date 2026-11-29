@@ -16,6 +16,7 @@ const { getTopicMilestoneProgress } = require('../services/milestoneProgress');
 const { getAvailablePoolTopicSlot } = require('../services/poolTopicCapacity');
 const { getAvailableLecturerPoolTopics } = require('../services/lecturerPoolTopics');
 const getSemesterRegistrationRange = require('../utils/semesterRegistrationRange');
+const { resolveSemesterScope } = require('../utils/semesterScope');
 
 const activeTopicStatuses = ['PENDING', 'APPROVED', 'NEED_REVISION'];
 const codeRegex = value => new RegExp(
@@ -563,6 +564,7 @@ exports.registerTopic = async (req, res) => {
             finalMemberCodes[emptySlot] = acceptedMemberCode;
         }
 
+        const currentActiveSemester = await Semester.findOne({ is_active: true }).select('_id').lean();
         const newTopic = new Topic({
             leader_code,
             member2_code: finalMemberCodes[0],
@@ -577,6 +579,7 @@ exports.registerTopic = async (req, res) => {
             active_pool_topic_id: selectedPoolTopic?._id,
             active_pool_topic_slot: selectedPoolTopic ? selectedPoolTopicSlot : undefined,
             active_title_key: normalizeTopicTitle(title) || undefined,
+            semester_id: currentActiveSemester?._id || null,
             status: 'PENDING'
         });
 
@@ -712,6 +715,13 @@ exports.getMyTopic = async (req, res) => {
                     path: directFile.path || '',
                     submittedAt: directFile.submittedAt || directFile.uploadedAt || null
                 };
+            }
+        }
+
+        if (topic.semester_id) {
+            const topicSemester = await Semester.findById(topic.semester_id).select('name').lean();
+            if (topicSemester?.name) {
+                topic.semester_name = topicSemester.name;
             }
         }
 
@@ -1780,6 +1790,7 @@ exports.registerPoolTopic = async (req, res) => {
             active_pool_topic_id: poolTopic._id,
             active_pool_topic_slot: poolTopicSlot,
             active_title_key: normalizeTopicTitle(poolTopic.title) || undefined,
+            semester_id: activeSemester?._id || null,
             status: 'PENDING'
         });
 
@@ -1820,8 +1831,13 @@ exports.getLecturerTopics = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy thông tin chỉ tiêu của giảng viên.' });
         }
         
+        const semesterScope = await resolveSemesterScope(req.query.semesterId);
+
         // Lấy đề tài Sinh viên đăng ký
-        const topics = await Topic.find({ lecturer_code }).sort({ createdAt: -1 }).lean();
+        const topics = await Topic.find({
+            lecturer_code,
+            ...semesterScope.topicSemesterQuery
+        }).sort({ createdAt: -1 }).lean();
         const studentCodes = [...new Set(topics.flatMap(topic => [
             topic.leader_code || topic.student_code,
             topic.member2_code,
@@ -1847,7 +1863,11 @@ exports.getLecturerTopics = async (req, res) => {
 
         // Lấy đề tài Giảng viên đã tạo trong Kho (lecturer_topics)
         const lecturerPool = await LecturerTopic.find({ lecturer_code }).sort({ createdAt: -1 }).lean();
-        const milestones = await Milestone.find({ lecturerCode: lecturer_code, topicId: null })
+        const milestones = await Milestone.find({
+            lecturerCode: lecturer_code,
+            topicId: null,
+            ...semesterScope.milestoneSemesterQuery
+        })
             .sort({ step: 1 })
             .lean();
 
@@ -1896,6 +1916,8 @@ exports.getLecturerTopics = async (req, res) => {
 
         res.json({
             success: true,
+            semesters: semesterScope.semesters,
+            selectedSemesterId: semesterScope.selectedSemesterId,
             data: {
                 pending: pendingTopics,
                 approved: approvedTopics,
@@ -2150,20 +2172,28 @@ exports.getLecturerProgressMatrix = async (req, res) => {
             return res.status(403).json({ success: false, message: 'Bạn chỉ có thể xem tiến độ đề tài của mình.' });
         }
 
+        const semesterScope = await resolveSemesterScope(req.query.semesterId);
         const topics = await Topic.find({ 
             lecturer_code: lecturerCode,
-            status: 'APPROVED' 
+            status: 'APPROVED',
+            ...semesterScope.topicSemesterQuery
         }).lean();
 
         if (!topics || topics.length === 0) {
             return res.status(200).json({
                 success: true,
+                semesters: semesterScope.semesters,
+                selectedSemesterId: semesterScope.selectedSemesterId,
                 data: []
             });
         }
 
         const topicIds = topics.map(t => t._id);
-        const milestoneSteps = (await Milestone.find({ lecturerCode, topicId: null }).select('step').lean())
+        const milestoneSteps = (await Milestone.find({
+            lecturerCode,
+            topicId: null,
+            ...semesterScope.milestoneSemesterQuery
+        }).select('step').lean())
             .map(item => item.step)
             .sort((a, b) => a - b);
 
@@ -2219,6 +2249,8 @@ exports.getLecturerProgressMatrix = async (req, res) => {
 
         return res.status(200).json({
             success: true,
+            semesters: semesterScope.semesters,
+            selectedSemesterId: semesterScope.selectedSemesterId,
             data: matrixData
         });
 

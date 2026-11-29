@@ -1,7 +1,37 @@
+const mongoose = require('mongoose');
 const Milestone = require('../models/Milestone');
 const Topic = require('../models/Topic');
 const Submission = require('../models/Submission');
+const Semester = require('../models/Semester');
 const { notifyUsers } = require('../services/notificationService');
+
+let indexSynced = false;
+async function ensureSemesterMilestoneIndex() {
+    if (indexSynced) return;
+    try {
+        await Milestone.collection.dropIndex('lecturerCode_1_topicId_1_step_1');
+    } catch (error) {
+        // Chỉ bỏ qua nếu index cũ không tồn tại
+    }
+    try {
+        await Milestone.syncIndexes();
+    } catch (error) {
+        console.error('Lỗi đồng bộ index Milestone:', error.message);
+    }
+    indexSynced = true;
+}
+
+const resolveTargetSemesterId = async (rawSemesterId) => {
+    const value = String(rawSemesterId || '').trim();
+    if (value === 'legacy' || value === 'none' || value === 'null') {
+        return null;
+    }
+    if (value && mongoose.Types.ObjectId.isValid(value)) {
+        return new mongoose.Types.ObjectId(value);
+    }
+    const activeSemester = await Semester.findOne({ is_active: true }).select('_id').lean();
+    return activeSemester?._id || null;
+};
 
 const getStatus = (milestone) => {
     const now = new Date();
@@ -12,6 +42,7 @@ const getStatus = (milestone) => {
 
 const serializeMilestone = (milestone) => ({
     _id: milestone._id,
+    semesterId: milestone.semesterId || null,
     step: milestone.step,
     name: milestone.name,
     desc: milestone.desc,
@@ -46,10 +77,27 @@ const validateMilestone = (body) => {
 
 exports.getLecturerMilestones = async (req, res) => {
     try {
-        const milestones = await Milestone.find({ lecturerCode: req.user.user_code, topicId: null })
+        const [targetSemesterId, semesters, hasLegacyMilestones] = await Promise.all([
+            resolveTargetSemesterId(req.query.semesterId),
+            Semester.find().sort({ is_active: -1, start_date: -1, createdAt: -1 }).select('_id name is_active start_date').lean(),
+            Milestone.exists({ lecturerCode: req.user.user_code, topicId: null, semesterId: null })
+        ]);
+
+        const milestones = await Milestone.find({
+            lecturerCode: req.user.user_code,
+            topicId: null,
+            semesterId: targetSemesterId
+        })
             .sort({ step: 1 })
             .lean();
-        return res.json({ success: true, data: milestones.map(serializeMilestone) });
+
+        return res.json({
+            success: true,
+            data: milestones.map(serializeMilestone),
+            semesterId: targetSemesterId,
+            semesters,
+            hasLegacyMilestones: Boolean(hasLegacyMilestones)
+        });
     } catch (error) {
         console.error('Lỗi lấy milestone giảng viên:', error);
         return res.status(500).json({ success: false, message: 'Không thể tải danh sách milestone.' });
@@ -67,15 +115,28 @@ exports.getStudentMilestones = async (req, res) => {
                 { member2_code: codePattern },
                 { member3_code: codePattern }
             ]
-        }).select('lecturer_code').lean();
+        }).select('lecturer_code semester_id').lean();
 
         if (!topic?.lecturer_code) {
             return res.json({ success: true, data: [] });
         }
 
-        const milestones = await Milestone.find({ lecturerCode: topic.lecturer_code, topicId: null })
-            .sort({ step: 1 })
-            .lean();
+        let milestones = [];
+        if (topic.semester_id) {
+            milestones = await Milestone.find({
+                lecturerCode: topic.lecturer_code,
+                topicId: null,
+                semesterId: topic.semester_id
+            }).sort({ step: 1 }).lean();
+        }
+        if (!milestones.length) {
+            milestones = await Milestone.find({
+                lecturerCode: topic.lecturer_code,
+                topicId: null,
+                semesterId: null
+            }).sort({ step: 1 }).lean();
+        }
+
         return res.json({ success: true, data: milestones.map(serializeMilestone) });
     } catch (error) {
         console.error('Lỗi lấy milestone sinh viên:', error);
@@ -85,16 +146,28 @@ exports.getStudentMilestones = async (req, res) => {
 
 exports.createMilestone = async (req, res) => {
     try {
+        await ensureSemesterMilestoneIndex();
         const validation = validateMilestone(req.body);
         if (validation.error) return res.status(400).json({ success: false, message: validation.error });
 
-        const topics = await Topic.find({
+        const targetSemesterId = await resolveTargetSemesterId(req.body.semesterId);
+        const topicQuery = {
             lecturer_code: req.user.user_code,
-            status: 'APPROVED'
-        }).select('leader_code member2_code member3_code').lean();
-        const existingSteps = await Milestone.find({ lecturerCode: req.user.user_code, topicId: null })
-            .select('step')
-            .lean();
+            status: 'APPROVED',
+            ...(targetSemesterId
+                ? { $or: [{ semester_id: targetSemesterId }, { semester_id: null }] }
+                : { semester_id: null })
+        };
+
+        const [topics, existingSteps] = await Promise.all([
+            Topic.find(topicQuery).select('leader_code member2_code member3_code').lean(),
+            Milestone.find({
+                lecturerCode: req.user.user_code,
+                topicId: null,
+                semesterId: targetSemesterId
+            }).select('step').lean()
+        ]);
+
         const usedSteps = new Set(existingSteps.map(item => item.step));
         let step = 1;
         while (usedSteps.has(step)) step++;
@@ -102,6 +175,7 @@ exports.createMilestone = async (req, res) => {
         const milestone = await Milestone.create({
             ...validation.value,
             lecturerCode: req.user.user_code,
+            semesterId: targetSemesterId,
             topicId: null,
             step
         });
@@ -149,7 +223,15 @@ exports.deleteMilestone = async (req, res) => {
         const milestone = await Milestone.findOne({ _id: req.params.milestoneId, lecturerCode: req.user.user_code, topicId: null });
         if (!milestone) return res.status(404).json({ success: false, message: 'Không tìm thấy milestone.' });
 
-        const topics = await Topic.find({ lecturer_code: req.user.user_code, status: 'APPROVED' })
+        const topicQuery = {
+            lecturer_code: req.user.user_code,
+            status: 'APPROVED',
+            ...(milestone.semesterId
+                ? { semester_id: milestone.semesterId }
+                : { semester_id: null })
+        };
+
+        const topics = await Topic.find(topicQuery)
             .select(`_id milestone${milestone.step}_file`)
             .lean();
         const hasTopicSubmission = topics.some(topic => {

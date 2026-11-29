@@ -11,7 +11,7 @@ const requireRole = (...roles) => (req, res, next) => {
 };
 
 router.get('/registration-status', authMiddleware, requireRole('STUDENT'), semesterController.getRegistrationStatus);
-router.get('/', authMiddleware, requireRole('ADMIN'), semesterController.listSemesters);
+router.get('/', authMiddleware, requireRole('ADMIN', 'LECTURER'), semesterController.listSemesters);
 router.post('/', authMiddleware, requireRole('ADMIN'), semesterController.createSemester);
 router.patch('/:semesterId', authMiddleware, requireRole('ADMIN'), semesterController.updateSemester);
 router.patch('/:semesterId/activate', authMiddleware, requireRole('ADMIN'), semesterController.activateSemester);

@@ -31,6 +31,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let allMeetings = []; // Lưu trữ danh sách họp từ Backend để filter tại client
     let progressMilestones = [];
+    let selectedSemesterId = "";
+    const semesterFilter = document.getElementById("semesterFilter");
+
+    if (semesterFilter) {
+        semesterFilter.addEventListener("change", () => {
+            selectedSemesterId = semesterFilter.value;
+            loadMeetings();
+            loadProgressMatrix();
+        });
+    }
 
     const availabilityForm = document.getElementById("availabilityForm");
     const availabilityList = document.getElementById("availabilityList");
@@ -248,7 +258,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // =========================================================
     async function loadMeetings() {
         try {
-            const res = await apiFetch(`${API_BASE_URL}/lecturer/meetings/${user.user_code}`, {
+            const query = selectedSemesterId ? `?semesterId=${encodeURIComponent(selectedSemesterId)}` : "";
+            const res = await apiFetch(`${API_BASE_URL}/lecturer/meetings/${user.user_code}${query}`, {
                 method: "GET",
                 headers: getAuthHeaders()
             });
@@ -256,6 +267,13 @@ document.addEventListener("DOMContentLoaded", () => {
             const result = await res.json();
 
             if (res.ok && result.success) {
+                if (semesterFilter && Array.isArray(result.semesters)) {
+                    selectedSemesterId = window.renderLecturerSemesterOptions?.(
+                        semesterFilter,
+                        result.semesters,
+                        selectedSemesterId || result.selectedSemesterId
+                    ) || selectedSemesterId;
+                }
                 allMeetings = (result.data || []).filter(item => item.source !== "LECTURER");
                 updateStats(allMeetings);
                 renderMeetingCards(allMeetings);
@@ -658,10 +676,23 @@ document.addEventListener("DOMContentLoaded", () => {
         const statusHeader = document.getElementById("matrixStatusHeader");
         if (!headerRow || !statusHeader) return;
 
+        headerRow.querySelectorAll("th.col-week").forEach(el => el.remove());
+
         try {
-            const response = await apiFetch(`${API_MILESTONES_URL}/lecturer`, { headers: getAuthHeaders() });
+            const milestoneQuery = selectedSemesterId && selectedSemesterId !== "all"
+                ? `?semesterId=${encodeURIComponent(selectedSemesterId)}`
+                : "";
+            const response = await apiFetch(`${API_MILESTONES_URL}/lecturer${milestoneQuery}`, { headers: getAuthHeaders() });
             const result = await response.json();
             if (!response.ok || !result.success) throw new Error(result.message || "Không thể tải milestone.");
+
+            if (semesterFilter && Array.isArray(result.semesters)) {
+                selectedSemesterId = window.renderLecturerSemesterOptions?.(
+                    semesterFilter,
+                    result.semesters,
+                    selectedSemesterId || result.semesterId
+                ) || selectedSemesterId;
+            }
 
             progressMilestones = (result.data || []).sort((a, b) => Number(a.step) - Number(b.step));
             progressMilestones.forEach(milestone => {
@@ -688,7 +719,8 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             await loadMilestoneHeaders();
             const emptyRowColspan = 4 + progressMilestones.length;
-            const res = await apiFetch(`${API_TOPICS_URL}/lecturer-matrix/${user.user_code}`, {
+            const query = selectedSemesterId ? `?semesterId=${encodeURIComponent(selectedSemesterId)}` : "";
+            const res = await apiFetch(`${API_TOPICS_URL}/lecturer-matrix/${user.user_code}${query}`, {
                 method: "GET",
                 headers: getAuthHeaders()
             });

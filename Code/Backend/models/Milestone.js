@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const milestoneSchema = new mongoose.Schema({
     lecturerCode: { type: String, required: true, uppercase: true, trim: true },
+    semesterId: { type: mongoose.Schema.Types.ObjectId, ref: 'Semester', default: null },
     topicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Topic', default: null },
     step: { type: Number, required: true, min: 1 },
     name: { type: String, required: true, trim: true },
@@ -11,6 +12,6 @@ const milestoneSchema = new mongoose.Schema({
     allowLate: { type: Boolean, default: false }
 }, { timestamps: true });
 
-milestoneSchema.index({ lecturerCode: 1, topicId: 1, step: 1 }, { unique: true });
+milestoneSchema.index({ lecturerCode: 1, semesterId: 1, topicId: 1, step: 1 }, { unique: true });
 
 module.exports = mongoose.model('Milestone', milestoneSchema);
