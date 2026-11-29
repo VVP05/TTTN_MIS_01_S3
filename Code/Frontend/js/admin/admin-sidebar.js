@@ -134,19 +134,14 @@ document.addEventListener("DOMContentLoaded", () => {
     let isCheckingUnassigned = false;
     async function refreshAdminUnassignedAlert() {
         if (document.hidden || isCheckingUnassigned || !teamLinks.length) return;
-        let auth = null;
-        try {
-            auth = JSON.parse(sessionStorage.getItem("activeAuth") || "null");
-        } catch {
-            return;
-        }
-        if (String(auth?.user?.role || "").toUpperCase() !== "ADMIN") return;
 
         isCheckingUnassigned = true;
         try {
             const response = await window.apiFetch(
                 `${window.APP_CONFIG.API_BASE_URL}/api/topics/admin/unassigned-count`
             );
+            // Nếu không phải admin hoặc chưa đăng nhập thì API sẽ trả 401/403, bỏ qua
+            if (!response.ok) return;
             if (!response.ok) return;
 
             const result = await response.json();
