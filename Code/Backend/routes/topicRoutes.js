@@ -113,6 +113,7 @@ const {
     getStudentTopicMarketplace,
     registerPoolTopic,
     getAllTopicsForAdmin,
+    getAdminUnassignedTopicCount,
     assignLecturerToTopic,
 
     // Các hàm cho Giảng viên
@@ -157,6 +158,7 @@ const handleLecturerTopicUpload = (req, res, next) => {
 
 // Kho đề tài mẫu mở cho Sinh viên xem & chọn
 router.get('/admin/all', authMiddleware, requireAdminRole, getAllTopicsForAdmin);
+router.get('/admin/unassigned-count', authMiddleware, requireAdminRole, getAdminUnassignedTopicCount);
 router.patch('/admin/assign-lecturer/:topic_id', authMiddleware, requireAdminRole, assignLecturerToTopic);
 
 router.get('/pool', authMiddleware, requireStudentRole, getLecturerPoolTopics);

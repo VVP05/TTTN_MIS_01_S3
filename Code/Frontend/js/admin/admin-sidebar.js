@@ -119,4 +119,71 @@ document.addEventListener("DOMContentLoaded", () => {
             if (e.target === logoutModal) logoutModal.style.display = "none";
         });
     }
+
+    // =========================================================================
+    // CHẤM ĐỎ THÔNG BÁO NHÓM CHƯA PHÂN CÔNG GVHD TRÊN SIDEBAR
+    // =========================================================================
+    const teamLinks = document.querySelectorAll('.menu-item a[href="admin-teams.html"]');
+    const workflowsGroupPanel = document.getElementById("admin-menu-group-workflows");
+    const workflowsToggle = workflowsGroupPanel
+        ? document.querySelector('.admin-menu-heading-toggle[aria-controls="admin-menu-group-workflows"]')
+        : null;
+
+    let isCheckingUnassigned = false;
+    async function refreshAdminUnassignedAlert() {
+        if (document.hidden || isCheckingUnassigned || !teamLinks.length) return;
+        let auth = null;
+        try {
+            auth = JSON.parse(sessionStorage.getItem("activeAuth") || "null");
+        } catch {
+            return;
+        }
+        if (String(auth?.user?.role || "").toUpperCase() !== "ADMIN") return;
+
+        isCheckingUnassigned = true;
+        try {
+            const response = await window.apiFetch(
+                `${window.APP_CONFIG.API_BASE_URL}/api/topics/admin/unassigned-count`
+            );
+            if (!response.ok) return;
+
+            const result = await response.json();
+            const count = Number(result?.count) || 0;
+            const hasUnassigned = Boolean(result?.hasUnassigned && count > 0);
+            const badgeText = count > 99 ? "99+" : String(count);
+
+            teamLinks.forEach(link => {
+                link.classList.toggle("has-unassigned-alert", hasUnassigned);
+                if (hasUnassigned) {
+                    link.setAttribute("data-unassigned-count", badgeText);
+                    link.title = `Có ${count} nhóm chưa phân công GVHD`;
+                } else {
+                    link.removeAttribute("data-unassigned-count");
+                    link.removeAttribute("title");
+                }
+            });
+
+            if (workflowsToggle) {
+                const showOnGroupToggle = hasUnassigned && workflowsToggle.getAttribute("aria-expanded") !== "true";
+                workflowsToggle.classList.toggle("has-unassigned-alert", showOnGroupToggle);
+                if (showOnGroupToggle) {
+                    workflowsToggle.setAttribute("data-unassigned-count", badgeText);
+                } else {
+                    workflowsToggle.removeAttribute("data-unassigned-count");
+                }
+            }
+        } catch (error) {
+            console.warn("Không thể kiểm tra nhóm chưa phân công GVHD:", error.message);
+        } finally {
+            isCheckingUnassigned = false;
+        }
+    }
+
+    refreshAdminUnassignedAlert();
+    window.setInterval(refreshAdminUnassignedAlert, 5000);
+    window.addEventListener("focus", refreshAdminUnassignedAlert);
+    document.addEventListener("visibilitychange", refreshAdminUnassignedAlert);
+    if (workflowsToggle) {
+        workflowsToggle.addEventListener("click", refreshAdminUnassignedAlert);
+    }
 });

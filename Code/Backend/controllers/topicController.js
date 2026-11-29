@@ -1932,6 +1932,26 @@ exports.getLecturerTopics = async (req, res) => {
     }
 };
 
+exports.getAdminUnassignedTopicCount = async (req, res) => {
+    try {
+        const semesterScope = await resolveSemesterScope(req.query.semesterId);
+        const count = await Topic.countDocuments({
+            ...semesterScope.topicSemesterQuery,
+            status: { $in: ['PENDING', 'APPROVED', 'NEED_REVISION'] },
+            $or: [
+                { lecturer_code: null },
+                { lecturer_code: '' },
+                { lecturer_code: { $exists: false } }
+            ]
+        });
+
+        return res.json({ success: true, count, hasUnassigned: count > 0 });
+    } catch (error) {
+        console.error('Lỗi đếm nhóm chưa phân công GVHD:', error);
+        return res.status(500).json({ success: false, message: 'Không thể kiểm tra nhóm chưa phân công GVHD.' });
+    }
+};
+
 exports.getLecturerPendingReviewStatus = async (req, res) => {
     try {
         const lecturerCode = String(req.params.lecturer_code || '').trim();
