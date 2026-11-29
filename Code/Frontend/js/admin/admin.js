@@ -28,6 +28,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         heroTodayDate.textContent = formatVietnameseDate(new Date());
     }
 
+    const kpiPendingCard = document.getElementById("kpiPendingCard");
+    if (kpiPendingCard) {
+        kpiPendingCard.addEventListener("click", (event) => {
+            event.preventDefault();
+            document.getElementById("pendingSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    }
+
     // =========================================================================
     // 2. BIẾN QUẢN LÝ THỂ HIỆN BIỂU ĐỒ & DỮ LIỆU
     // =========================================================================
