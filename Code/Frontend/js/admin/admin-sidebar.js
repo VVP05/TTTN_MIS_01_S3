@@ -123,7 +123,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // =========================================================================
     // CHẤM ĐỎ THÔNG BÁO NHÓM CHƯA PHÂN CÔNG GVHD TRÊN SIDEBAR
     // =========================================================================
-    const teamLinks = document.querySelectorAll('.menu-item a[href="admin-teams.html"]');
+    const teamLinks = Array.from(document.querySelectorAll('.menu-item a')).filter(a =>
+        (a.getAttribute('href') || '').includes('admin-teams')
+    );
     const workflowsGroupPanel = document.getElementById("admin-menu-group-workflows");
     const workflowsToggle = workflowsGroupPanel
         ? document.querySelector('.admin-menu-heading-toggle[aria-controls="admin-menu-group-workflows"]')
