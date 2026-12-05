@@ -36,9 +36,9 @@ function getInstantReply(rawMessage) {
 
     // 4. Hướng dẫn Đăng ký đề tài
     if (
-        (/\b(?:dang ky de tai|cach dang ky|huong dan dang ky|chon de tai|lam sao dang ky)\b/.test(text) ||
+        (/\b(?:dang ky de tai|cach dang ky|huong dan dang ky|lam sao dang ky)\b/.test(text) ||
          (text.includes('dang ky') && text.includes('the nao'))) &&
-        !/\b(?:goi y|y tuong|chon nganh|linh vuc)\b/.test(text)
+        !/\b(?:goi y|y tuong|chon nganh|linh vuc|de tai nao|de tai gi|phu hop|nganh)\b/.test(text)
     ) {
         return 'Để đăng ký đề tài thực tập tốt nghiệp, bạn làm theo các bước sau:\n' +
             '1. Vào mục "Đăng ký đề tài" ở menu bên trái.\n' +
