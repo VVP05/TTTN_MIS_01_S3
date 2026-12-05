@@ -1,9 +1,11 @@
 // Dịch vụ AI Cloud: Groq (OpenAI-compatible REST API, không chặn region)
 // Sử dụng fetch tích hợp sẵn của Node.js, không cần thư viện ngoài
 
+let cachedWorkingModel = '';
+
 function getGroqConfig() {
     const apiKey = String(process.env.GROQ_API_KEY || '').trim();
-    const model = String(process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();
+    const model = String(process.env.GROQ_MODEL || '').trim();
     return { apiKey, model };
 }
 
@@ -28,6 +30,40 @@ function formatMessagesForGroq(systemPrompt, messages) {
     }
 
     return formatted;
+}
+
+function isModelUnavailableError(err) {
+    return err?.status === 404 || /model_not_found|model_decommissioned|does not exist/i.test(String(err?.message || ''));
+}
+
+async function fetchAvailableGroqChatModels(apiKey) {
+    try {
+        const response = await fetch('https://api.groq.com/openai/v1/models', {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${apiKey}` },
+            signal: AbortSignal.timeout(8000)
+        });
+        if (!response.ok) return [];
+
+        const data = await response.json();
+        const models = Array.isArray(data?.data) ? data.data : [];
+        const excludedPattern = /(whisper|tts|guard|orpheus|playai|embed|safeguard|vision-preview)/i;
+
+        return models
+            .map(m => String(m?.id || '').trim())
+            .filter(id => id && !excludedPattern.test(id))
+            .sort((a, b) => {
+                const score = id => {
+                    if (/llama-3\.3|llama-4/i.test(id)) return 0;
+                    if (/llama/i.test(id)) return 1;
+                    if (/qwen|gemma/i.test(id)) return 2;
+                    return 3;
+                };
+                return score(a) - score(b);
+            });
+    } catch {
+        return [];
+    }
 }
 
 async function callGroqEndpoint(apiKey, payload) {
@@ -70,24 +106,53 @@ async function getGroqChatCompletion(systemPrompt, messages) {
     }
 
     const formattedMessages = formatMessagesForGroq(systemPrompt, messages);
-    const candidateModels = [
+    const initialCandidates = [
         model,
+        cachedWorkingModel,
         'llama-3.3-70b-versatile',
-        'llama-3.1-8b-instant'
+        'llama-3.1-8b-instant',
+        'openai/gpt-oss-20b',
+        'qwen/qwen3-32b'
     ].filter((m, i, arr) => m && arr.indexOf(m) === i);
 
     let lastError = null;
-    for (const m of candidateModels) {
+    for (const m of initialCandidates) {
         try {
-            return await callGroqEndpoint(apiKey, {
+            const reply = await callGroqEndpoint(apiKey, {
                 model: m,
                 messages: formattedMessages,
                 temperature: 0.4,
                 max_tokens: 320
             });
+            cachedWorkingModel = m;
+            return reply;
         } catch (err) {
             lastError = err;
-            if (err.status === 404) {
+            if (isModelUnavailableError(err)) {
+                continue;
+            }
+            throw err;
+        }
+    }
+
+    // Tự động lấy danh sách model đang được key hỗ trợ nếu các model mặc định đều báo không tồn tại
+    const discoveredModels = (await fetchAvailableGroqChatModels(apiKey))
+        .filter(m => !initialCandidates.includes(m))
+        .slice(0, 4);
+
+    for (const m of discoveredModels) {
+        try {
+            const reply = await callGroqEndpoint(apiKey, {
+                model: m,
+                messages: formattedMessages,
+                temperature: 0.4,
+                max_tokens: 320
+            });
+            cachedWorkingModel = m;
+            return reply;
+        } catch (err) {
+            lastError = err;
+            if (isModelUnavailableError(err)) {
                 continue;
             }
             throw err;
