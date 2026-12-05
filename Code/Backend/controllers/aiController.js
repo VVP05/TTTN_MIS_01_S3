@@ -1,5 +1,6 @@
 const { getOllamaChatCompletion } = require('../services/ollamaChat');
 const { getGeminiChatCompletion, isGeminiAvailable } = require('../services/geminiChat');
+const { getGroqChatCompletion, isGroqAvailable } = require('../services/groqChat');
 const { getInstantReply } = require('../services/quickAiReplies');
 const { getAvailableLecturerPoolTopics } = require('../services/lecturerPoolTopics');
 
@@ -142,7 +143,7 @@ exports.chatWithStudentAdvisor = async (req, res) => {
             { role: 'user', content: message }
         ];
 
-        // TẦNG 2: GOOGLE GEMINI FLASH CLOUD (Siêu tốc ~0.5s - 1s nếu có cấu hình GEMINI_API_KEY)
+        // TẦNG 2A: GOOGLE GEMINI FLASH CLOUD (nếu có GEMINI_API_KEY và region hỗ trợ)
         if (isGeminiAvailable()) {
             try {
                 const geminiReply = await getGeminiChatCompletion(systemPrompt, [...history, { role: 'user', content: message }]);
@@ -154,15 +155,32 @@ exports.chatWithStudentAdvisor = async (req, res) => {
                     });
                 }
             } catch (geminiError) {
-                console.warn('⚠️ Gemini Flash không phản hồi kịp hoặc lỗi, tự động chuyển sang Ollama dự phòng:', geminiError.message);
-                if (process.env.NODE_ENV === 'production') {
+                console.warn('⚠️ Gemini Flash không phản hồi kịp hoặc lỗi, chuyển sang kênh dự phòng:', geminiError.message);
+            }
+        }
+
+        // TẦNG 2B: GROQ CLOUD (siêu tốc, không chặn region)
+        if (isGroqAvailable()) {
+            try {
+                const groqReply = await getGroqChatCompletion(systemPrompt, [...history, { role: 'user', content: message }]);
+                if (groqReply) {
                     return res.status(200).json({
                         success: true,
-                        reply: 'Hiện tại hệ thống AI đang có lượng truy cập cao. Bạn vui lòng thử lại sau giây lát, hoặc xem hướng dẫn tại mục "Tài liệu & Biểu mẫu" nhé ✨',
-                        provider: 'fallback'
+                        reply: groqReply,
+                        provider: 'groq'
                     });
                 }
+            } catch (groqError) {
+                console.warn('⚠️ Groq API lỗi:', groqError.message);
             }
+        }
+
+        if (process.env.NODE_ENV === 'production') {
+            return res.status(200).json({
+                success: true,
+                reply: 'Hiện tại hệ thống AI đang có lượng truy cập cao. Bạn vui lòng thử lại sau giây lát, hoặc xem hướng dẫn tại mục "Tài liệu & Biểu mẫu" nhé ✨',
+                provider: 'fallback'
+            });
         }
 
         // TẦNG 3: OLLAMA NỘI BỘ DỰ PHÒNG (qwen2.5:1.5b đã tối ưu prompt)
