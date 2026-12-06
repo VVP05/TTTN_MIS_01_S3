@@ -107,11 +107,9 @@
                     </button>
                 </div>
                 <div class="navbar-right">
-                    <div class="semester-filter">
-                        <i class="fa-solid fa-graduation-cap"></i>
-                        <select id="semesterSelect" class="select-clean" aria-label="Lọc theo học kỳ">
-                            <option value="">Đang tải học kỳ...</option>
-                        </select>
+                    <div class="semester-filter semester-filter-readonly" title="Học kỳ đang mở hiện tại">
+                        <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+                        <span id="activeSemesterBadge" class="semester-readonly-text">Đang tải học kỳ...</span>
                     </div>
 
                     <div class="user-profile">

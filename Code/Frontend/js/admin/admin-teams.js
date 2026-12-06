@@ -8,7 +8,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     let teamList = [];
     let filteredList = [];
     let selectedTeamId = null;
-    let selectedTeamIds = new Set();
     let currentPage = 1;
     let pageSize = 10;
     let activeQuickFilter = ""; // "", "assigned", "unassigned"
@@ -36,12 +35,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ── UI REFS (MỚI THÊM) ────────────────────────────────────
     const semesterSelect        = document.getElementById("semesterSelect");
     const pageSizeSelect        = document.getElementById("pageSizeSelect");
-    const bulkAssignBtn         = document.getElementById("bulkAssignBtn");
-    const bulkToolbar           = document.getElementById("bulkToolbar");
-    const bulkSelectionCount    = document.getElementById("bulkSelectionCount");
-    const clearTeamSelectionBtn = document.getElementById("clearTeamSelectionBtn");
-    const bulkAssignToolbarBtn  = document.getElementById("bulkAssignToolbarBtn");
-    const checkAll              = document.getElementById("checkAll");
     const activeFilterChips     = document.getElementById("activeFilterChips");
     const lecturerSearchInput   = document.getElementById("lecturerSearchInput");
     const adminLecturerPicker   = document.getElementById("adminLecturerPicker");
@@ -232,7 +225,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (data.length === 0) {
             const hasFilter = searchInput?.value.trim() || statusFilter?.value || activeQuickFilter;
             tableBody.innerHTML = `
-                <tr><td colspan="7">
+                <tr><td colspan="6">
                     <div class="empty-state">
                         <div class="empty-icon"><i class="fa-solid fa-users-slash"></i></div>
                         <div class="empty-title">${hasFilter ? "Không tìm thấy nhóm phù hợp" : "Chưa có nhóm nào trong học kỳ này"}</div>
@@ -244,7 +237,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </td></tr>`;
             document.getElementById("paginationInfo").textContent = "Hiển thị 0 / 0 nhóm";
             window.renderAdminPagination(paginationControls, 0, 0, () => {});
-            syncSelectionControls();
             return;
         }
 
@@ -254,9 +246,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         pageData.forEach(item => {
             const tr = document.createElement("tr");
             const isAssigned = !!item.lecturerHD;
-            const isChecked  = selectedTeamIds.has(item._id || item.id);
             if (!isAssigned) tr.classList.add("unassigned-row");
-            if (isChecked)   tr.classList.add("row-selected");
 
             const topicStatus = getTopicStatusInfo(item);
             const topicStatusHtml = topicStatus
@@ -278,10 +268,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                    </button>`;
 
             tr.innerHTML = `
-                <td class="col-check" style="text-align:center;">
-                    <input type="checkbox" class="row-checkbox" data-id="${item._id || item.id}"
-                        ${isChecked ? "checked" : ""} aria-label="Chọn nhóm ${item.id}">
-                </td>
                 <td><span class="team-code">${item.id}</span></td>
                 <td>
                     <div class="topic-title">${item.topicTitle}</div>
@@ -308,25 +294,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
 
         attachEvents();
-        syncSelectionControls();
-    }
-
-    // ── SELECTION SYNC ────────────────────────────────────────
-    function syncSelectionControls() {
-        const count = selectedTeamIds.size;
-        if (bulkSelectionCount) bulkSelectionCount.textContent = count;
-        if (bulkToolbar) bulkToolbar.style.display = count > 0 ? "flex" : "none";
-        if (bulkAssignBtn) {
-            bulkAssignBtn.disabled = count === 0;
-            bulkAssignBtn.title = count === 0 ? "Chọn ít nhất một nhóm" : `Phân công hàng loạt (${count} nhóm)`;
-        }
-        // Sync checkAll
-        if (checkAll) {
-            const pageIds = Array.from(tableBody.querySelectorAll(".row-checkbox")).map(c => c.dataset.id);
-            const allChecked = pageIds.length > 0 && pageIds.every(id => selectedTeamIds.has(id));
-            checkAll.checked = allChecked;
-            checkAll.indeterminate = !allChecked && pageIds.some(id => selectedTeamIds.has(id));
-        }
     }
 
     // ── ATTACH ROW EVENTS ─────────────────────────────────────
@@ -338,38 +305,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 openAssignModal(id);
             };
         });
-
-        // Row checkboxes
-        tableBody.querySelectorAll(".row-checkbox").forEach(cb => {
-            cb.onchange = () => {
-                const id = cb.dataset.id;
-                if (cb.checked) selectedTeamIds.add(id);
-                else selectedTeamIds.delete(id);
-                syncSelectionControls();
-            };
-        });
-    }
-
-    // Check all handler
-    if (checkAll) {
-        checkAll.addEventListener("change", () => {
-            const checkboxes = tableBody.querySelectorAll(".row-checkbox");
-            checkboxes.forEach(cb => {
-                cb.checked = checkAll.checked;
-                const id = cb.dataset.id;
-                if (checkAll.checked) selectedTeamIds.add(id);
-                else selectedTeamIds.delete(id);
-            });
-            syncSelectionControls();
-        });
-    }
-
-    if (clearTeamSelectionBtn) {
-        clearTeamSelectionBtn.onclick = () => {
-            selectedTeamIds.clear();
-            tableBody.querySelectorAll(".row-checkbox").forEach(cb => cb.checked = false);
-            syncSelectionControls();
-        };
     }
 
     // Page size
@@ -510,7 +445,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         } catch (error) {
             console.error("Lỗi tải nhóm:", error);
             tableBody.innerHTML = `
-                <tr><td colspan="7">
+                <tr><td colspan="6">
                     <div class="empty-state">
                         <div class="empty-icon"><i class="fa-solid fa-triangle-exclamation" style="color:#EF4444;"></i></div>
                         <div class="empty-title">Không thể tải dữ liệu</div>
@@ -848,14 +783,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (cancelAssignBtn)  cancelAssignBtn.onclick  = () => assignModal.style.display = "none";
     assignModal?.addEventListener("click", e => { if (e.target === assignModal) assignModal.style.display = "none"; });
 
-    // Bulk assign (placeholder - opens first unassigned)
-    const handleBulkAssign = () => {
-        if (selectedTeamIds.size === 0) return;
-        showAppNotification(`Phân công hàng loạt ${selectedTeamIds.size} nhóm (tính năng đang phát triển).`);
-    };
-    if (bulkAssignBtn)        bulkAssignBtn.onclick        = handleBulkAssign;
-    if (bulkAssignToolbarBtn) bulkAssignToolbarBtn.onclick = handleBulkAssign;
-
     // Logout
     if (openLogoutBtn) openLogoutBtn.onclick = () => logoutModal.style.display = "flex";
     if (cancelLogout)  cancelLogout.onclick  = () => logoutModal.style.display = "none";
@@ -870,8 +797,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (semesterSelect) {
         semesterSelect.addEventListener("change", () => {
             currentPage = 1;
-            selectedTeamIds.clear();
-            syncSelectionControls();
             fetchTeams();
         });
     }

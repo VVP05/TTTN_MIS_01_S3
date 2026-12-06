@@ -376,6 +376,20 @@ body {
     background-position: right 6px center;
 }
 
+.semester-filter.semester-filter-readonly {
+    padding: 0 12px;
+    cursor: default;
+}
+
+.semester-readonly-text {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-main, #0F172A);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .notification-btn {
     position: relative;
     cursor: pointer;

@@ -139,11 +139,6 @@
                             <i class="fa-solid fa-file-excel" style="color: #10B981;"></i>
                             Xuất bảng điểm Excel
                         </button>
-                        <button class="btn-action btn-action-primary" id="bulkAssignBtn" disabled
-                            title="Chọn ít nhất một nhóm" aria-label="Phân công hàng loạt">
-                            <i class="fa-solid fa-user-plus"></i>
-                            Phân công hàng loạt
-                        </button>
                     </div>
                 </div>
 
@@ -227,29 +222,10 @@
                 <!-- BẢNG DỮ LIỆU -->
                 <div class="content-card table-card">
 
-                    <!-- Bulk action toolbar -->
-                    <div class="bulk-toolbar" id="bulkToolbar" style="display:none;">
-                        <span class="bulk-info">
-                            <i class="fa-solid fa-check-square"></i>
-                            Đã chọn <strong id="bulkSelectionCount">0</strong> nhóm
-                        </span>
-                        <div class="bulk-actions">
-                            <button class="btn-action btn-action-primary btn-sm" id="bulkAssignToolbarBtn">
-                                <i class="fa-solid fa-user-plus"></i> Phân công hàng loạt
-                            </button>
-                            <button class="btn-action btn-action-outline btn-sm" id="clearTeamSelectionBtn">
-                                <i class="fa-solid fa-xmark"></i> Bỏ chọn
-                            </button>
-                        </div>
-                    </div>
-
                     <div class="table-scroll-wrap">
                         <table class="data-table" id="teamsTable">
                             <thead>
                                 <tr>
-                                    <th class="col-check">
-                                        <input type="checkbox" id="checkAll" aria-label="Chọn tất cả">
-                                    </th>
                                     <th class="col-code">MÃ NHÓM</th>
                                     <th class="col-topic">TÊN ĐỀ TÀI &amp; THÀNH VIÊN</th>
                                     <th class="col-status-topic">TRẠNG THÁI ĐỀ TÀI</th>
@@ -261,7 +237,6 @@
                             <tbody id="teamTableBody">
                                 <!-- Skeleton loading rows -->
                                 <tr class="skeleton-row">
-                                    <td><div class="skeleton-cell" style="width:20px;height:20px;border-radius:4px;"></div></td>
                                     <td><div class="skeleton-cell" style="width:70px;"></div></td>
                                     <td>
                                         <div class="skeleton-cell" style="width:200px;margin-bottom:6px;"></div>
@@ -273,7 +248,6 @@
                                     <td class="text-center"><div class="skeleton-cell" style="width:80px;height:30px;border-radius:8px;margin:0 auto;"></div></td>
                                 </tr>
                                 <tr class="skeleton-row">
-                                    <td><div class="skeleton-cell" style="width:20px;height:20px;border-radius:4px;"></div></td>
                                     <td><div class="skeleton-cell" style="width:60px;"></div></td>
                                     <td>
                                         <div class="skeleton-cell" style="width:220px;margin-bottom:6px;"></div>

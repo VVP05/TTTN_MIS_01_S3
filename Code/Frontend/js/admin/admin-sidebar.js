@@ -182,4 +182,23 @@ document.addEventListener("DOMContentLoaded", () => {
     if (workflowsToggle) {
         workflowsToggle.addEventListener("click", refreshAdminUnassignedAlert);
     }
+
+    // =========================================================================
+    // HIỂN THỊ HỌC KỲ ĐANG MỞ (CHỈ ĐỌC) TRÊN CÁC TRANG QUẢN TRỊ DÙNG CHUNG
+    // =========================================================================
+    const activeSemesterBadge = document.getElementById("activeSemesterBadge");
+    if (activeSemesterBadge && window.APP_CONFIG?.API_BASE_URL && typeof window.apiFetch === "function") {
+        (async () => {
+            try {
+                const res = await window.apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/semesters`);
+                if (!res.ok) return;
+                const payload = await res.json();
+                const list = Array.isArray(payload) ? payload : (payload?.data || []);
+                const active = list.find(s => s?.is_active || s?.isActive) || list[0];
+                activeSemesterBadge.textContent = active?.name || "Chưa có học kỳ";
+            } catch {
+                activeSemesterBadge.textContent = "Học kỳ hiện tại";
+            }
+        })();
+    }
 });
