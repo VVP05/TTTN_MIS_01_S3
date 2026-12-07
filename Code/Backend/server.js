@@ -11,11 +11,14 @@ try {
 }
 
 const path = require('path');
+const fs = require('fs');
+const { Readable } = require('stream');
 const helmet = require('helmet');
 const mongoose = require('mongoose');
 const connectDB = require('./config/db.js');
 const { createCorsMiddleware } = require('./config/cors');
 const { registerCleanFrontendRoutes } = require('./config/cleanRoutes');
+const { decodeLegacyFilename } = require('./utils/documentFilename');
 
 // Import Routes
 const authRoutes = require('./routes/authRoutes');
@@ -67,9 +70,38 @@ app.get('/uploads/:filename', authMiddleware, (req, res, next) => {
 
 app.get('/uploads/documents/:filename', async (req, res, next) => {
 	try {
-		const doc = await Document.findOne({ file_name: req.params.filename }).select('cloudinary_url file_path');
-		if (doc?.cloudinary_url || (doc?.file_path && doc.file_path.startsWith('http'))) {
-			return res.redirect(doc.cloudinary_url || doc.file_path);
+		const safeFilename = path.basename(String(req.params.filename || ''));
+		const doc = await Document.findOne({ file_name: safeFilename }).select('cloudinary_url file_path original_name');
+		const downloadName = decodeLegacyFilename(doc?.original_name || safeFilename) || safeFilename;
+		const asciiFallback = downloadName
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.replace(/đ/gi, 'd')
+			.replace(/[^\x20-\x7E]/g, '_')
+			.replace(/["\\]/g, '_');
+		const contentDisposition = `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(downloadName)}`;
+
+		const remoteUrl = doc?.cloudinary_url || (doc?.file_path && doc.file_path.startsWith('http') ? doc.file_path : '');
+		if (remoteUrl) {
+			try {
+				const remoteRes = await fetch(remoteUrl);
+				if (remoteRes.ok && remoteRes.body) {
+					res.setHeader('Content-Disposition', contentDisposition);
+					res.setHeader('Content-Type', remoteRes.headers.get('content-type') || 'application/octet-stream');
+					const contentLength = remoteRes.headers.get('content-length');
+					if (contentLength) res.setHeader('Content-Length', contentLength);
+					return Readable.fromWeb(remoteRes.body).pipe(res);
+				}
+			} catch (fetchErr) {
+				console.warn('Không thể stream file từ Cloudinary, chuyển sang redirect:', fetchErr.message);
+			}
+			return res.redirect(remoteUrl);
+		}
+
+		const localPath = path.join(__dirname, 'uploads', 'documents', safeFilename);
+		if (doc?.original_name && fs.existsSync(localPath)) {
+			res.setHeader('Content-Disposition', contentDisposition);
+			return res.sendFile(localPath);
 		}
 	} catch (error) {
 		// Bỏ qua và chuyển sang kiểm tra file local
