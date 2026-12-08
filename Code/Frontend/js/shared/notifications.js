@@ -306,17 +306,22 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         card.querySelector(".notif-attachment-chip")?.addEventListener("click", event => {
             event.stopPropagation();
-            if (item.attachment?.url) window.open(item.attachment.url, "_blank");
+            const downloadUrl = resolveAttachmentUrl(item.attachment?.url);
+            if (downloadUrl) window.open(downloadUrl, "_blank");
             else openNotifModal(item);
-        });
-        card.querySelector(".notif-preview-text")?.addEventListener("click", event => {
-            event.stopPropagation();
-            card.classList.toggle("expanded");
         });
         return card;
     }
 
-    async function markSingleAsRead(item) {
+    function resolveAttachmentUrl(url) {
+        const raw = String(url || "").trim();
+        if (!raw) return "";
+        if (/^https?:\/\//i.test(raw)) return raw;
+        const base = String(window.APP_CONFIG?.API_BASE_URL || "").replace(/\/+$/, "");
+        return raw.startsWith("/") ? `${base}${raw}` : `${base}/${raw}`;
+    }
+
+    async function markSingleAsRead(item, { silent = false } = {}) {
         if (item.is_read) return;
         try {
             await apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/notifications/read/${item._id}`, {
@@ -326,7 +331,7 @@ document.addEventListener("DOMContentLoaded", () => {
             item.is_read = true;
             renderNotifications();
             updateBadgeCounts();
-            showToast("Đã đánh dấu thông báo là đã đọc!");
+            if (!silent) showToast("Đã đánh dấu thông báo là đã đọc!");
         } catch (error) {
             console.error("Lỗi cập nhật trạng thái đã đọc:", error);
         }
@@ -406,13 +411,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (item.attachment?.name) {
             attBox.style.display = "flex";
             modalFileName.textContent = item.attachment.name;
-            modalFileDownload.href = item.attachment.url || "#";
+            modalFileDownload.href = resolveAttachmentUrl(item.attachment.url) || "#";
         } else {
             attBox.style.display = "none";
         }
 
         notifModal.style.display = "flex";
-        if (!item.is_read) await markSingleAsRead(item);
+        if (!item.is_read) await markSingleAsRead(item, { silent: true });
     }
 
     const closeNotifModal = () => {

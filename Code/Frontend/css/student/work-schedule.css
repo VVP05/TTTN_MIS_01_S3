@@ -1179,6 +1179,199 @@ body {
     box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22);
 }
 
+.chat-bubble-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.chat-message.mine .chat-bubble-row {
+    flex-direction: row-reverse;
+}
+
+.chat-msg-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    flex-shrink: 0;
+}
+
+.chat-message:hover .chat-msg-actions,
+.chat-message:focus-within .chat-msg-actions {
+    opacity: 1;
+}
+
+.chat-action-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    color: #64748B;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.chat-action-btn:hover {
+    background: #EFF6FF;
+    color: var(--primary);
+    border-color: #BFDBFE;
+}
+
+.chat-action-btn.recall:hover {
+    background: #FEF2F2;
+    color: #DC2626;
+    border-color: #FECACA;
+}
+
+.chat-bubble.is-recalled,
+.chat-message.mine .chat-bubble.is-recalled {
+    background: #F8FAFC;
+    color: #94A3B8;
+    border: 1px dashed #CBD5E1;
+    box-shadow: none;
+    font-style: italic;
+}
+
+.chat-edited-tag {
+    font-size: 10.5px;
+    color: #94A3B8;
+    font-style: italic;
+}
+
+.chat-editing-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 16px;
+    background: #EFF6FF;
+    border-top: 1px solid #DBEAFE;
+    color: #1E40AF;
+    font-size: 12.5px;
+}
+
+.chat-editing-banner-text {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-editing-cancel {
+    border: none;
+    background: transparent;
+    color: #2563EB;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.chat-editing-cancel:hover {
+    text-decoration: underline;
+}
+
+.chat-recall-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2500;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.chat-recall-dialog {
+    width: 100%;
+    max-width: 390px;
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    text-align: center;
+    animation: chatRecallPop 0.16s ease-out;
+}
+
+@keyframes chatRecallPop {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.chat-recall-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: #FEF2F2;
+    color: #DC2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.chat-recall-dialog h4 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #0F172A;
+}
+
+.chat-recall-dialog p {
+    margin: 0 0 20px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #64748B;
+}
+
+.chat-recall-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+.chat-recall-btn {
+    flex: 1;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: background-color 0.15s, transform 0.1s;
+}
+
+.chat-recall-btn.cancel {
+    background: #F1F5F9;
+    color: #334155;
+}
+
+.chat-recall-btn.cancel:hover {
+    background: #E2E8F0;
+}
+
+.chat-recall-btn.confirm {
+    background: #DC2626;
+    color: #FFFFFF;
+}
+
+.chat-recall-btn.confirm:hover {
+    background: #B91C1C;
+}
+
 /* CHAT COMPOSE FORM */
 .chat-compose {
     display: flex;

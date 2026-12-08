@@ -1,5 +1,6 @@
 const Submission = require('../models/Submission');
 const Topic = require('../models/Topic');
+const User = require('../models/User');
 const mongoose = require('mongoose');
 const path = require('path');
 const { notifyTopicStudents } = require('../services/notificationService');
@@ -115,14 +116,20 @@ exports.reviewSubmission = async (req, res) => {
 
         // Gửi thông báo đến toàn bộ thành viên nhóm đề tài
         try {
+            const lecturerCode = String(req.user?.user_code || '').trim().toUpperCase();
+            const lecturerUser = (req.user?.full_name || topic.lecturer_name)
+                ? null
+                : await User.findOne({ user_code: lecturerCode }).select('full_name').lean();
+            const lecturerName = String(req.user?.full_name || lecturerUser?.full_name || topic.lecturer_name || '').trim() || 'Giảng viên hướng dẫn';
+
             const milestoneLabel = `Mốc ${reviewedSubmission.milestone || ''}`.trim();
             const gradeText = (grade !== null && grade !== undefined) ? ` [Điểm: ${grade}/10]` : '';
             const notiTitle = reviewStatus === 'APPROVED'
                 ? `Bài nộp ${milestoneLabel} đã được duyệt${gradeText}`
                 : `Yêu cầu nộp lại bài ${milestoneLabel}`;
             const notiContent = reviewStatus === 'APPROVED'
-                ? `Giảng viên đã duyệt bài nộp ${milestoneLabel} của đề tài.${gradeText}${feedback ? ` Nhận xét: "${feedback}"` : ''}`
-                : `Giảng viên yêu cầu nộp lại bài ${milestoneLabel}.${feedback ? ` Nhận xét: "${feedback}"` : ''}`;
+                ? `${lecturerName} đã duyệt bài nộp ${milestoneLabel} của đề tài.${gradeText}${feedback ? ` Nhận xét: "${feedback}"` : ''}`
+                : `${lecturerName} yêu cầu nộp lại bài ${milestoneLabel}.${feedback ? ` Nhận xét: "${feedback}"` : ''}`;
 
             const eventKey = `submission-review:${reviewedSubmission._id}:${reviewStatus}:${Date.now()}`;
             await notifyTopicStudents(topic, {
@@ -131,7 +138,7 @@ exports.reviewSubmission = async (req, res) => {
                 eventKey: eventKey,
                 priority: reviewStatus === 'APPROVED' ? 'info' : 'warning',
                 type: 'LECTURER',
-                senderName: req.user?.full_name || 'Giảng viên hướng dẫn'
+                senderName: lecturerName
             });
         } catch (notiErr) {
             console.error('Lỗi gửi thông báo cho sinh viên khi review bài nộp:', notiErr);

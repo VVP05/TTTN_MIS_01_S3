@@ -3,6 +3,7 @@ const Milestone = require('../models/Milestone');
 const Topic = require('../models/Topic');
 const Submission = require('../models/Submission');
 const Semester = require('../models/Semester');
+const User = require('../models/User');
 const { notifyUsers } = require('../services/notificationService');
 
 let indexSynced = false;
@@ -182,14 +183,19 @@ exports.createMilestone = async (req, res) => {
 
         const startDate = milestone.startDate.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
         const endDate = milestone.endDate.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+        const lecturerCode = String(req.user?.user_code || '').trim().toUpperCase();
+        const lecturerUser = req.user?.full_name
+            ? null
+            : await User.findOne({ user_code: lecturerCode }).select('full_name').lean();
+        const lecturerName = String(req.user?.full_name || lecturerUser?.full_name || '').trim() || 'Giảng viên hướng dẫn';
         await notifyUsers(
             topics.flatMap(topic => [topic.leader_code, topic.member2_code, topic.member3_code]),
             {
                 title: `Milestone mới: ${milestone.name}`,
-                content: `Giảng viên hướng dẫn đã tạo milestone "${milestone.name}". ${milestone.desc ? `${milestone.desc} ` : ''}Thời gian bắt đầu: ${startDate}. Hạn nộp: ${endDate}.`,
+                content: `${lecturerName} đã tạo milestone "${milestone.name}". ${milestone.desc ? `${milestone.desc} ` : ''}Thời gian bắt đầu: ${startDate}. Hạn nộp: ${endDate}.`,
                 eventKey: `milestone-created:${milestone._id}`,
                 type: 'LECTURER',
-                senderName: 'Giảng viên hướng dẫn'
+                senderName: lecturerName
             }
         );
 

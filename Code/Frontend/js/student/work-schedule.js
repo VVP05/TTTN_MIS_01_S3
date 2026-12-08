@@ -2,6 +2,8 @@
 let currentScheduleTopicInfo = null;
 let chatRoom = "INTERNAL";
 let chatPollTimer = null;
+let editingChatMessage = null;
+let studentChatMessageMap = new Map();
 
 const CHAT_AVATAR_PALETTE = [
     { background: "#EAF1FF", color: "#48638E" },
@@ -437,11 +439,12 @@ function setupGroupChat(topic, studentCode) {
         tab.onclick = () => {
             if (tab.disabled) return;
             chatRoom = tab.dataset.chatRoom;
+            cancelStudentChatEdit();
             document.querySelectorAll(".chat-tab").forEach(item => item.classList.toggle("active", item === tab));
             if (chatSubtitle) chatSubtitle.textContent = chatRoom === "LECTURER"
                 ? "Trao đổi riêng giữa trưởng nhóm và giảng viên hướng dẫn"
                 : "Trao đổi nhanh với thành viên trong nhóm";
-            loadChatMessages(topic);
+            loadChatMessages(topic, { forceScroll: true });
         };
     });
 
@@ -450,19 +453,124 @@ function setupGroupChat(topic, studentCode) {
             event.preventDefault();
             const content = chatInput?.value.trim();
             if (!content) return;
-            await sendChatMessage(topic, content);
+            if (editingChatMessage) {
+                await submitStudentChatEdit(topic, editingChatMessage.id, content);
+            } else {
+                await sendChatMessage(topic, content);
+            }
         };
     }
 
-    loadChatMessages(topic);
+    loadChatMessages(topic, { forceScroll: true });
     if (chatPollTimer) clearInterval(chatPollTimer);
     chatPollTimer = setInterval(() => loadChatMessages(topic), 5000);
 }
 
-async function loadChatMessages(topic) {
+function renderStudentEditBanner() {
+    const chatForm = document.getElementById("chatForm");
+    if (!chatForm || !chatForm.parentElement) return;
+    let banner = document.getElementById("studentChatEditBanner");
+    if (!editingChatMessage) {
+        if (banner) banner.remove();
+        return;
+    }
+    if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "studentChatEditBanner";
+        banner.className = "chat-editing-banner";
+        chatForm.parentElement.insertBefore(banner, chatForm);
+    }
+    banner.innerHTML = `
+        <span class="chat-editing-banner-text">
+            <i class="fa-solid fa-pen"></i>
+            <span>Đang chỉnh sửa: ${escapeChatText(editingChatMessage.content)}</span>
+        </span>
+        <button type="button" class="chat-editing-cancel">Hủy</button>
+    `;
+    banner.querySelector(".chat-editing-cancel").onclick = cancelStudentChatEdit;
+}
+
+function cancelStudentChatEdit() {
+    editingChatMessage = null;
+    const chatInput = document.getElementById("chatInput");
+    if (chatInput) chatInput.value = "";
+    renderStudentEditBanner();
+}
+
+async function submitStudentChatEdit(topic, messageId, content) {
+    const input = document.getElementById("chatInput");
+    try {
+        const response = await apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/chat/messages/${encodeURIComponent(messageId)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Không thể chỉnh sửa tin nhắn.");
+        editingChatMessage = null;
+        if (input) input.value = "";
+        renderStudentEditBanner();
+        await loadChatMessages(topic);
+    } catch (error) {
+        showAppNotification(error.message);
+    }
+}
+
+function confirmStudentChatRecall() {
+    return new Promise(resolve => {
+        const existing = document.getElementById("studentChatRecallModal");
+        if (existing) existing.remove();
+
+        const overlay = document.createElement("div");
+        overlay.id = "studentChatRecallModal";
+        overlay.className = "chat-recall-overlay";
+        overlay.innerHTML = `
+            <div class="chat-recall-dialog" role="dialog" aria-modal="true" aria-labelledby="studentRecallTitle">
+                <div class="chat-recall-icon"><i class="fa-solid fa-rotate-left"></i></div>
+                <h4 id="studentRecallTitle">Thu hồi tin nhắn?</h4>
+                <p>Mọi người trong đoạn chat sẽ không còn thấy nội dung gốc và chỉ thấy thông báo tin nhắn đã thu hồi.</p>
+                <div class="chat-recall-actions">
+                    <button type="button" class="chat-recall-btn cancel">Hủy</button>
+                    <button type="button" class="chat-recall-btn confirm">Thu hồi</button>
+                </div>
+            </div>
+        `;
+
+        const cleanup = result => {
+            document.removeEventListener("keydown", onKeyDown);
+            overlay.remove();
+            resolve(result);
+        };
+        const onKeyDown = e => { if (e.key === "Escape") cleanup(false); };
+
+        overlay.querySelector(".cancel").onclick = () => cleanup(false);
+        overlay.querySelector(".confirm").onclick = () => cleanup(true);
+        overlay.addEventListener("click", e => { if (e.target === overlay) cleanup(false); });
+        document.addEventListener("keydown", onKeyDown);
+        document.body.appendChild(overlay);
+    });
+}
+
+async function recallStudentChatMessage(topic, messageId) {
+    if (!(await confirmStudentChatRecall())) return;
+    try {
+        const response = await apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/chat/messages/${encodeURIComponent(messageId)}/recall`, {
+            method: "POST"
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Không thể thu hồi tin nhắn.");
+        if (editingChatMessage?.id === messageId) cancelStudentChatEdit();
+        await loadChatMessages(topic);
+    } catch (error) {
+        showAppNotification(error.message);
+    }
+}
+
+async function loadChatMessages(topic, { forceScroll = false } = {}) {
     const container = document.getElementById("chatMessages");
     const topicId = topic?._id || topic?.id;
     if (!container || !topicId) return;
+    const wasNearBottom = forceScroll || (container.scrollHeight - container.scrollTop - container.clientHeight < 80);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8000);
     try {
@@ -475,6 +583,7 @@ async function loadChatMessages(topic) {
         if (!response.ok) throw new Error(result.message || "Không thể tải tin nhắn.");
         if (window.refreshChatUnreadSidebar) await window.refreshChatUnreadSidebar();
         const messages = result.data || [];
+        studentChatMessageMap = new Map(messages.map(msg => [String(msg._id), msg]));
         if (!messages.length) {
             container.innerHTML = `
                 <div class="chat-empty">
@@ -488,7 +597,10 @@ async function loadChatMessages(topic) {
         const userCode = String(auth?.user?.user_code || "").toUpperCase();
         let previousDay = "";
         container.innerHTML = messages.map(message => {
+            const msgId = String(message._id || "");
             const mine = String(message.sender_code || "").toUpperCase() === userCode;
+            const isRecalled = Boolean(message.is_recalled);
+            const isEdited = Boolean(message.is_edited && !isRecalled);
             const createdAt = new Date(message.created_at);
             const time = createdAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
             const dayKey = createdAt.toLocaleDateString("vi-VN");
@@ -502,19 +614,59 @@ async function loadChatMessages(topic) {
             const initialLetter = (avatarNameParts.length ? avatarNameParts[avatarNameParts.length - 1].charAt(0) : "U").toLocaleUpperCase("vi-VN");
             const avatarColors = getChatAvatarColors(message.sender_code || avatarName);
             const avatarStyle = mine ? "" : `background-color: ${avatarColors.background}; color: ${avatarColors.color};`;
+            const actionsHtml = mine && !isRecalled ? `
+                <div class="chat-msg-actions">
+                    <button type="button" class="chat-action-btn edit" data-chat-action="edit" data-message-id="${escapeChatText(msgId)}" title="Chỉnh sửa tin nhắn" aria-label="Chỉnh sửa tin nhắn">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="chat-action-btn recall" data-chat-action="recall" data-message-id="${escapeChatText(msgId)}" title="Thu hồi tin nhắn" aria-label="Thu hồi tin nhắn">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                </div>
+            ` : "";
+            const bubbleText = isRecalled ? "Tin nhắn đã được thu hồi" : escapeChatText(message.content);
 
             return `
                 ${dayDivider}
                 <div class="chat-message ${mine ? "mine" : ""}">
                     <span class="chat-avatar" style="${avatarStyle}">${mine ? '<i class="fa-solid fa-user"></i>' : escapeChatText(initialLetter)}</span>
                     <div class="chat-message-body">
-                        <div class="chat-meta"><span>${escapeChatText(senderName)}</span><span>${time}</span></div>
-                        <div class="chat-bubble">${escapeChatText(message.content)}</div>
+                        <div class="chat-meta">
+                            <span>${escapeChatText(senderName)}</span>
+                            <span>${time}</span>
+                            ${isEdited ? '<span class="chat-edited-tag">(đã chỉnh sửa)</span>' : ""}
+                        </div>
+                        <div class="chat-bubble-row">
+                            <div class="chat-bubble ${isRecalled ? "is-recalled" : ""}">${bubbleText}</div>
+                            ${actionsHtml}
+                        </div>
                     </div>
                 </div>
             `;
         }).join("");
-        container.scrollTop = container.scrollHeight;
+
+        container.onclick = event => {
+            const btn = event.target.closest("[data-chat-action]");
+            if (!btn) return;
+            const msgId = btn.dataset.messageId;
+            const action = btn.dataset.chatAction;
+            if (!msgId) return;
+            if (action === "edit") {
+                const msg = studentChatMessageMap.get(msgId);
+                if (!msg || msg.is_recalled) return;
+                editingChatMessage = { id: msgId, content: msg.content };
+                const input = document.getElementById("chatInput");
+                if (input) {
+                    input.value = msg.content;
+                    input.focus();
+                }
+                renderStudentEditBanner();
+            } else if (action === "recall") {
+                recallStudentChatMessage(topic, msgId);
+            }
+        };
+
+        if (wasNearBottom) container.scrollTop = container.scrollHeight;
     } catch (error) {
         container.innerHTML = `<p class="chat-empty">${escapeChatText(error.message)}</p>`;
     } finally {
@@ -539,7 +691,7 @@ async function sendChatMessage(topic, content) {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Không thể gửi tin nhắn.");
         if (input) input.value = "";
-        await loadChatMessages(topic);
+        await loadChatMessages(topic, { forceScroll: true });
     } catch (error) {
         showAppNotification(error.message);
     }

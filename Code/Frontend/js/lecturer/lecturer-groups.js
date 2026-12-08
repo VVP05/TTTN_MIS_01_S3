@@ -664,21 +664,127 @@ window.openLecturerGroupChat = function(group) {
     if (modal) modal.style.display = "flex";
 
     if (lecturerChatPollTimer) clearInterval(lecturerChatPollTimer);
-    loadLecturerGroupChat();
+    cancelLecturerChatEdit();
+    loadLecturerGroupChat({ forceScroll: true });
     lecturerChatPollTimer = setInterval(loadLecturerGroupChat, 5000);
 
     const closeButton = document.getElementById("closeGroupChatBtn");
     if (closeButton) {
         closeButton.onclick = () => {
+            cancelLecturerChatEdit();
             if (modal) modal.style.display = "none";
             if (lecturerChatPollTimer) clearInterval(lecturerChatPollTimer);
         };
     }
 };
 
-async function loadLecturerGroupChat() {
+let editingLecturerChatMessage = null;
+let lecturerChatMessageMap = new Map();
+
+function renderLecturerEditBanner() {
+    const form = document.getElementById("groupChatForm");
+    if (!form || !form.parentElement) return;
+    let banner = document.getElementById("lecturerChatEditBanner");
+    if (!editingLecturerChatMessage) {
+        if (banner) banner.remove();
+        return;
+    }
+    if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "lecturerChatEditBanner";
+        banner.className = "group-chat-editing-banner";
+        form.parentElement.insertBefore(banner, form);
+    }
+    banner.innerHTML = `
+        <span class="group-chat-editing-banner-text">
+            <i class="fa-solid fa-pen"></i>
+            <span>Đang chỉnh sửa: ${escapeLecturerChatText(editingLecturerChatMessage.content)}</span>
+        </span>
+        <button type="button" class="group-chat-editing-cancel">Hủy</button>
+    `;
+    banner.querySelector(".group-chat-editing-cancel").onclick = cancelLecturerChatEdit;
+}
+
+function cancelLecturerChatEdit() {
+    editingLecturerChatMessage = null;
+    const input = document.getElementById("groupChatInput");
+    if (input) input.value = "";
+    renderLecturerEditBanner();
+}
+
+async function submitLecturerChatEdit(messageId, content) {
+    const input = document.getElementById("groupChatInput");
+    try {
+        const response = await apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/chat/messages/${encodeURIComponent(messageId)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Không thể chỉnh sửa tin nhắn.");
+        editingLecturerChatMessage = null;
+        if (input) input.value = "";
+        renderLecturerEditBanner();
+        await loadLecturerGroupChat();
+    } catch (error) {
+        showAppNotification(error.message);
+    }
+}
+
+function confirmLecturerChatRecall() {
+    return new Promise(resolve => {
+        const existing = document.getElementById("lecturerChatRecallModal");
+        if (existing) existing.remove();
+
+        const overlay = document.createElement("div");
+        overlay.id = "lecturerChatRecallModal";
+        overlay.className = "group-chat-recall-overlay";
+        overlay.innerHTML = `
+            <div class="group-chat-recall-dialog" role="dialog" aria-modal="true" aria-labelledby="lecturerRecallTitle">
+                <div class="group-chat-recall-icon"><i class="fa-solid fa-rotate-left"></i></div>
+                <h4 id="lecturerRecallTitle">Thu hồi tin nhắn?</h4>
+                <p>Mọi người trong đoạn chat sẽ không còn thấy nội dung gốc và chỉ thấy thông báo tin nhắn đã thu hồi.</p>
+                <div class="group-chat-recall-actions">
+                    <button type="button" class="group-chat-recall-btn cancel">Hủy</button>
+                    <button type="button" class="group-chat-recall-btn confirm">Thu hồi</button>
+                </div>
+            </div>
+        `;
+
+        const cleanup = result => {
+            document.removeEventListener("keydown", onKeyDown);
+            overlay.remove();
+            resolve(result);
+        };
+        const onKeyDown = e => { if (e.key === "Escape") cleanup(false); };
+
+        overlay.querySelector(".cancel").onclick = () => cleanup(false);
+        overlay.querySelector(".confirm").onclick = () => cleanup(true);
+        overlay.addEventListener("click", e => { if (e.target === overlay) cleanup(false); });
+        document.addEventListener("keydown", onKeyDown);
+        document.body.appendChild(overlay);
+    });
+}
+
+async function recallLecturerChatMessage(messageId) {
+    if (!(await confirmLecturerChatRecall())) return;
+    try {
+        const response = await apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/chat/messages/${encodeURIComponent(messageId)}/recall`, {
+            method: "POST"
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Không thể thu hồi tin nhắn.");
+        if (editingLecturerChatMessage?.id === messageId) cancelLecturerChatEdit();
+        await loadLecturerGroupChat();
+    } catch (error) {
+        showAppNotification(error.message);
+    }
+}
+
+async function loadLecturerGroupChat({ forceScroll = false } = {}) {
     const container = document.getElementById("groupChatMessages");
     if (!container || !lecturerChatTopicId) return;
+    const wasNearBottom = forceScroll || (container.scrollHeight - container.scrollTop - container.clientHeight < 80);
     try {
         const auth = JSON.parse(sessionStorage.getItem("activeAuth") || "null");
         const response = await apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/chat/topics/${encodeURIComponent(lecturerChatTopicId)}?room=LECTURER`, {
@@ -687,14 +793,19 @@ async function loadLecturerGroupChat() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Không thể tải tin nhắn.");
         if (window.refreshChatUnreadSidebar) await window.refreshChatUnreadSidebar();
-        if (!result.data?.length) {
+        const messages = result.data || [];
+        lecturerChatMessageMap = new Map(messages.map(msg => [String(msg._id), msg]));
+        if (!messages.length) {
             container.innerHTML = '<p class="group-chat-empty">Chưa có tin nhắn nào với trưởng nhóm.</p>';
             return;
         }
         const lecturerCode = String(auth?.user?.user_code || "").toUpperCase();
         let previousDay = "";
-        container.innerHTML = result.data.map(message => {
+        container.innerHTML = messages.map(message => {
+            const msgId = String(message._id || "");
             const mine = String(message.sender_code || "").toUpperCase() === lecturerCode;
+            const isRecalled = Boolean(message.is_recalled);
+            const isEdited = Boolean(message.is_edited && !isRecalled);
             const createdAt = new Date(message.created_at);
             const time = createdAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
             const dayKey = createdAt.toLocaleDateString("vi-VN");
@@ -708,18 +819,58 @@ async function loadLecturerGroupChat() {
             const initialLetter = (avatarNameParts.length ? avatarNameParts[avatarNameParts.length - 1].charAt(0) : "U").toLocaleUpperCase("vi-VN");
             const avatarColors = getChatAvatarColors(message.sender_code || avatarName);
             const avatarStyle = mine ? "" : `background-color: ${avatarColors.background}; color: ${avatarColors.color};`;
+            const actionsHtml = mine && !isRecalled ? `
+                <div class="group-chat-msg-actions">
+                    <button type="button" class="group-chat-action-btn edit" data-group-chat-action="edit" data-message-id="${escapeLecturerChatText(msgId)}" title="Chỉnh sửa tin nhắn" aria-label="Chỉnh sửa tin nhắn">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="group-chat-action-btn recall" data-group-chat-action="recall" data-message-id="${escapeLecturerChatText(msgId)}" title="Thu hồi tin nhắn" aria-label="Thu hồi tin nhắn">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                </div>
+            ` : "";
+            const bubbleText = isRecalled ? "Tin nhắn đã được thu hồi" : escapeLecturerChatText(message.content);
             return `
                 ${dayDivider}
                 <div class="group-chat-message ${mine ? "mine" : ""}">
                     <span class="group-chat-avatar" style="${avatarStyle}">${mine ? '<i class="fa-solid fa-user"></i>' : escapeLecturerChatText(initialLetter)}</span>
                     <div class="group-chat-message-body">
-                        <div class="group-chat-meta"><span>${escapeLecturerChatText(senderName)}</span><span>${time}</span></div>
-                        <div class="group-chat-bubble">${escapeLecturerChatText(message.content)}</div>
+                        <div class="group-chat-meta">
+                            <span>${escapeLecturerChatText(senderName)}</span>
+                            <span>${time}</span>
+                            ${isEdited ? '<span class="group-chat-edited-tag">(đã chỉnh sửa)</span>' : ""}
+                        </div>
+                        <div class="group-chat-bubble-row">
+                            <div class="group-chat-bubble ${isRecalled ? "is-recalled" : ""}">${bubbleText}</div>
+                            ${actionsHtml}
+                        </div>
                     </div>
                 </div>
             `;
         }).join("");
-        container.scrollTop = container.scrollHeight;
+
+        container.onclick = event => {
+            const btn = event.target.closest("[data-group-chat-action]");
+            if (!btn) return;
+            const msgId = btn.dataset.messageId;
+            const action = btn.dataset.groupChatAction;
+            if (!msgId) return;
+            if (action === "edit") {
+                const msg = lecturerChatMessageMap.get(msgId);
+                if (!msg || msg.is_recalled) return;
+                editingLecturerChatMessage = { id: msgId, content: msg.content };
+                const input = document.getElementById("groupChatInput");
+                if (input) {
+                    input.value = msg.content;
+                    input.focus();
+                }
+                renderLecturerEditBanner();
+            } else if (action === "recall") {
+                recallLecturerChatMessage(msgId);
+            }
+        };
+
+        if (wasNearBottom) container.scrollTop = container.scrollHeight;
     } catch (error) {
         container.innerHTML = `<p class="group-chat-empty">${escapeLecturerChatText(error.message)}</p>`;
     }
@@ -778,6 +929,10 @@ if (lecturerChatForm) {
         const input = document.getElementById("groupChatInput");
         const content = input?.value.trim();
         if (!content) return;
+        if (editingLecturerChatMessage) {
+            await submitLecturerChatEdit(editingLecturerChatMessage.id, content);
+            return;
+        }
         try {
             const auth = JSON.parse(sessionStorage.getItem("activeAuth") || "null");
             const response = await apiFetch(`${window.APP_CONFIG.API_BASE_URL}/api/chat/topics/${encodeURIComponent(lecturerChatTopicId)}`, {
@@ -791,7 +946,7 @@ if (lecturerChatForm) {
             const result = await response.json();
             if (!response.ok) throw new Error(result.message || "Không thể gửi tin nhắn.");
             if (input) input.value = "";
-            await loadLecturerGroupChat();
+            await loadLecturerGroupChat({ forceScroll: true });
         } catch (error) {
             showAppNotification(error.message);
         }

@@ -90,6 +90,13 @@ exports.login = async (req, res) => {
             : getAuthCookieName(user.role);
         res.cookie(cookieName, token, authCookieOptions);
         res.clearCookie(AUTH_COOKIE_NAME, authCookieClearOptions);
+        res.locals.loggedInUser = {
+            user_code: user.user_code,
+            full_name: user.full_name,
+            email: user.email,
+            role: user.role
+        };
+
         res.json({
             success: true,
             user: {

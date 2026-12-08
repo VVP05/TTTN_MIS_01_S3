@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const getJwtSecret = require('../utils/jwtSecret');
 const ActivityLog = require('../models/ActivityLog');
+const User = require('../models/User');
 const {
     getRoleFromRequest,
     getTabSessionIdFromRequest,
@@ -159,10 +160,6 @@ module.exports = (req, res, next) => {
     }
 
     const decodedUser = parseUserFromToken(req);
-    const userCode = decodedUser?.user_code || decodedUser?.username || null;
-    const userName = decodedUser ? (decodedUser.full_name || decodedUser.fullname || decodedUser.name || userCode || 'Người dùng') : 'Khách';
-    const userEmail = decodedUser?.email || null;
-    const userRole = decodedUser?.role ? String(decodedUser.role).toUpperCase() : 'GUEST';
     const url = req.originalUrl.split('?')[0];
 
     const rawIp = req.ip || req.headers['x-forwarded-for'] || req.connection?.remoteAddress || null;
@@ -170,6 +167,22 @@ module.exports = (req, res, next) => {
 
     res.on('finish', async () => {
         try {
+            const effectiveUser = decodedUser || res.locals?.loggedInUser || null;
+            const userCode = effectiveUser?.user_code || effectiveUser?.username || null;
+            let resolvedFullName = effectiveUser?.full_name || effectiveUser?.fullname || effectiveUser?.name || '';
+            let userEmail = effectiveUser?.email || null;
+            if (userCode && !resolvedFullName) {
+                const dbUser = await User.findOne({ user_code: String(userCode).trim().toUpperCase() })
+                    .select('full_name email')
+                    .lean();
+                if (dbUser?.full_name) resolvedFullName = dbUser.full_name;
+                if (!userEmail && dbUser?.email) userEmail = dbUser.email;
+            }
+            const userName = effectiveUser
+                ? (resolvedFullName || userCode || 'Người dùng')
+                : 'Khách';
+            const userRole = effectiveUser?.role ? String(effectiveUser.role).toUpperCase() : 'GUEST';
+
             const log = new ActivityLog({
                 user_code: userCode,
                 user_name: userName,

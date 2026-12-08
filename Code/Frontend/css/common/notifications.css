@@ -162,29 +162,52 @@ body { background-color: #f8fafc; color: #1e293b; min-height: 100vh; }
     display: none; justify-content: center; align-items: center; z-index: 9999;
 }
 .modal-box {
-    background: #fff; padding: 24px 28px; border-radius: 16px;
-    box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+    background: #fff; padding: 24px 28px; border-radius: 18px;
+    box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.24);
+    border: 1px solid #e2e8f0;
 }
 .modal-box.small { width: 380px; text-align: center; }
-.modal-box.large { width: 580px; max-width: 90vw; }
+.modal-box.large {
+    width: 600px; max-width: 92vw; padding: 0; overflow: hidden;
+    border-top: 4px solid #2563eb;
+}
 
 .modal-header {
     display: flex; justify-content: space-between; align-items: center;
-    border-bottom: 1px solid #f1f5f9; padding-bottom: 14px; margin-bottom: 16px;
+    background: #f8faff; border-bottom: 1px solid #e2e8f0;
+    padding: 16px 24px; margin-bottom: 0;
+}
+.modal-box.large .modal-body {
+    padding: 22px 24px 10px;
 }
 .modal-date { font-size: 12.5px; color: #64748b; margin-left: 10px; font-weight: 500; }
-.btn-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #64748b; }
+.btn-close {
+    width: 32px; height: 32px; border-radius: 50%; background: #ffffff;
+    border: 1px solid #e2e8f0; font-size: 20px; line-height: 1;
+    cursor: pointer; color: #64748b; display: inline-flex;
+    align-items: center; justify-content: center; transition: all 0.15s;
+}
+.btn-close:hover { background: #f1f5f9; color: #0f172a; }
 
-.notif-detail-title { font-size: 18px; font-weight: 700; color: #0f172a; margin-bottom: 10px; line-height: 1.4; }
-.sender-info { font-size: 13px; color: #475569; }
-.sender-info strong { color: #1e293b; }
-.divider { height: 1px; background: #f1f5f9; margin: 14px 0; }
-.notif-detail-content { font-size: 14px; color: #334155; line-height: 1.7; white-space: pre-line; }
+.notif-detail-title { font-size: 19px; font-weight: 700; color: #0f172a; margin-bottom: 12px; line-height: 1.4; }
+.sender-info {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; color: #334155; background: #eff6ff;
+    border: 1px solid #dbeafe; padding: 6px 12px; border-radius: 999px;
+}
+.sender-info i { color: #2563eb; }
+.sender-info strong { color: #1e3a8a; }
+.divider { height: 1px; background: #e2e8f0; margin: 16px 0; }
+.notif-detail-content {
+    font-size: 14.5px; color: #1e293b; line-height: 1.7; white-space: pre-line;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #2563eb;
+    border-radius: 10px; padding: 14px 16px;
+}
 
 /* MODAL ATTACHMENT BOX */
 .attachment-download-box {
-    margin-top: 20px; padding: 14px; background: #f8fafc;
-    border: 1px solid #e2e8f0; border-radius: 10px;
+    margin-top: 16px; padding: 14px; background: #eff6ff;
+    border: 1px solid #bfdbfe; border-radius: 10px;
     display: flex; justify-content: space-between; align-items: center;
 }
 .att-info { display: flex; align-items: center; gap: 12px; }
@@ -192,15 +215,15 @@ body { background-color: #f8fafc; color: #1e293b; min-height: 100vh; }
 .att-name { font-weight: 600; font-size: 13.5px; color: #0f172a; display: block; }
 .att-info small { font-size: 11.5px; color: #64748b; }
 .btn-download {
-    background: #ffffff; border: 1px solid #cbd5e1; padding: 8px 14px;
+    background: #ffffff; border: 1px solid #93c5fd; padding: 8px 14px;
     border-radius: 8px; text-decoration: none; font-size: 12.5px; font-weight: 600;
-    color: #2563eb; display: flex; align-items: center; gap: 6px;
+    color: #2563eb; display: flex; align-items: center; gap: 6px; transition: all 0.15s;
 }
-.btn-download:hover { background: #f1f5f9; }
+.btn-download:hover { background: #2563eb; color: #ffffff; border-color: #2563eb; }
 
 .modal-footer {
-    display: flex; justify-content: flex-end; margin-top: 20px;
-    border-top: 1px solid #f1f5f9; padding-top: 16px;
+    display: flex; justify-content: flex-end; margin-top: 18px;
+    background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 24px;
 }
 
 .page-footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 30px; }

@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const ChatMessage = require('../models/ChatMessage');
 const ChatReadState = require('../models/ChatReadState');
 const Topic = require('../models/Topic');
@@ -79,7 +80,8 @@ async function getUnreadSummary(req) {
         const filter = {
             topic_id: topic._id,
             room_type: roomType,
-            sender_code: { $ne: userCode }
+            sender_code: { $ne: userCode },
+            is_recalled: { $ne: true }
         };
         const lastReadAt = readAtByRoom.get(`${String(topic._id)}:${roomType}`);
         if (lastReadAt) filter.created_at = { $gt: lastReadAt };
@@ -182,5 +184,71 @@ exports.sendMessage = async (req, res) => {
         return res.status(201).json({ success: true, data: message });
     } catch (error) {
         return res.status(500).json({ success: false, message: 'Không thể gửi tin nhắn: ' + error.message });
+    }
+};
+
+async function getAuthorizedOwnMessage(req, messageId) {
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+        return { error: { status: 400, message: 'Mã tin nhắn không hợp lệ.' } };
+    }
+    const message = await ChatMessage.findById(messageId);
+    if (!message) {
+        return { error: { status: 404, message: 'Không tìm thấy tin nhắn.' } };
+    }
+
+    const { topic, error } = await getAuthorizedTopic(req, message.topic_id);
+    if (error) return { error };
+
+    const accessError = getRoomAccessError(req, topic, message.room_type);
+    if (accessError) return { error: accessError };
+
+    const code = normalizeCode(req.user?.user_code);
+    if (normalizeCode(message.sender_code) !== code) {
+        return { error: { status: 403, message: 'Bạn chỉ có thể thao tác trên tin nhắn của chính mình.' } };
+    }
+    return { message };
+}
+
+exports.editMessage = async (req, res) => {
+    try {
+        const content = String(req.body?.content || '').trim();
+        if (!content) return res.status(400).json({ success: false, message: 'Nội dung tin nhắn không được để trống.' });
+        if (content.length > 2000) return res.status(400).json({ success: false, message: 'Tin nhắn tối đa 2000 ký tự.' });
+
+        const { message, error } = await getAuthorizedOwnMessage(req, req.params.messageId);
+        if (error) return res.status(error.status).json({ success: false, message: error.message });
+
+        if (message.is_recalled) {
+            return res.status(400).json({ success: false, message: 'Không thể chỉnh sửa tin nhắn đã thu hồi.' });
+        }
+
+        if (message.content !== content) {
+            message.content = content;
+            message.is_edited = true;
+            message.edited_at = new Date();
+            await message.save();
+        }
+
+        return res.status(200).json({ success: true, data: message });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: 'Không thể chỉnh sửa tin nhắn: ' + error.message });
+    }
+};
+
+exports.recallMessage = async (req, res) => {
+    try {
+        const { message, error } = await getAuthorizedOwnMessage(req, req.params.messageId);
+        if (error) return res.status(error.status).json({ success: false, message: error.message });
+
+        if (!message.is_recalled) {
+            message.is_recalled = true;
+            message.recalled_at = new Date();
+            message.content = 'Tin nhắn đã được thu hồi';
+            await message.save();
+        }
+
+        return res.status(200).json({ success: true, data: message });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: 'Không thể thu hồi tin nhắn: ' + error.message });
     }
 };

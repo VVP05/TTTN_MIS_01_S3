@@ -1115,6 +1115,199 @@ textarea.form-control {
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
 }
 
+.group-chat-bubble-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.group-chat-message.mine .group-chat-bubble-row {
+    flex-direction: row-reverse;
+}
+
+.group-chat-msg-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    flex-shrink: 0;
+}
+
+.group-chat-message:hover .group-chat-msg-actions,
+.group-chat-message:focus-within .group-chat-msg-actions {
+    opacity: 1;
+}
+
+.group-chat-action-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.group-chat-action-btn:hover {
+    background: #eff6ff;
+    color: #2563eb;
+    border-color: #bfdbfe;
+}
+
+.group-chat-action-btn.recall:hover {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fecaca;
+}
+
+.group-chat-bubble.is-recalled,
+.group-chat-message.mine .group-chat-bubble.is-recalled {
+    background: #f8fafc;
+    color: #94a3b8;
+    border: 1px dashed #cbd5e1;
+    box-shadow: none;
+    font-style: italic;
+}
+
+.group-chat-edited-tag {
+    font-size: 10.5px;
+    color: #94a3b8;
+    font-style: italic;
+}
+
+.group-chat-editing-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 18px;
+    background: #eff6ff;
+    border-top: 1px solid #dbeafe;
+    color: #1e40af;
+    font-size: 12.5px;
+}
+
+.group-chat-editing-banner-text {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-chat-editing-cancel {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.group-chat-editing-cancel:hover {
+    text-decoration: underline;
+}
+
+.group-chat-recall-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2500;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.group-chat-recall-dialog {
+    width: 100%;
+    max-width: 390px;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    text-align: center;
+    animation: groupChatRecallPop 0.16s ease-out;
+}
+
+@keyframes groupChatRecallPop {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.group-chat-recall-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: #fef2f2;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.group-chat-recall-dialog h4 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.group-chat-recall-dialog p {
+    margin: 0 0 20px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #64748b;
+}
+
+.group-chat-recall-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+.group-chat-recall-btn {
+    flex: 1;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: background-color 0.15s;
+}
+
+.group-chat-recall-btn.cancel {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.group-chat-recall-btn.cancel:hover {
+    background: #e2e8f0;
+}
+
+.group-chat-recall-btn.confirm {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.group-chat-recall-btn.confirm:hover {
+    background: #b91c1c;
+}
+
 .group-chat-empty {
     text-align: center;
     color: #94a3b8;

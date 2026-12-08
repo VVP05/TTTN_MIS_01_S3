@@ -449,9 +449,16 @@ exports.registerTopic = async (req, res) => {
             }
 
             const groupRequest = await GroupJoinRequest.create({ leader_code, member_code: requesterCode });
+            const requesterUser = await User.findOne({ user_code: codePattern(requesterCode) })
+                .select('full_name')
+                .lean();
+            const requesterDisplay = requesterUser?.full_name
+                ? `${requesterUser.full_name} (MSSV: ${requesterCode})`
+                : `MSSV ${requesterCode}`;
+            const topicSuffix = existingTopic?.title ? ` cho đề tài "${existingTopic.title}"` : '';
             await notifyUsers([leader_code], {
                 title: 'Yêu cầu tham gia nhóm mới',
-                content: `Sinh viên ${requesterCode} muốn tham gia nhóm của bạn.`,
+                content: `Sinh viên ${requesterDisplay} muốn tham gia nhóm của bạn${topicSuffix}. Vui lòng vào trang Đăng ký đề tài để xem và xác nhận.`,
                 eventKey: `group-join-request:${groupRequest._id}`
             });
 
