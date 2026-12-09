@@ -14,7 +14,7 @@ exports.getLecturerDocuments = async (req, res) => {
         const documents = await Document.find({
             $or: [
                 { uploader_code: lecturerCode },
-                { target: 'Tất cả giảng viên' }
+                { target: { $in: ['all', 'lecturers', 'Tất cả giảng viên', 'Tất cả'] } }
             ]
         }).sort({ createdAt: -1 });
         res.status(200).json({ success: true, documents: documents.map(normalizeDocumentFilename) });
@@ -29,7 +29,7 @@ exports.getStudentDocuments = async (req, res) => {
         const studentCode = String(req.user?.user_code || '').trim().toUpperCase();
         const documents = await Document.find({
             $or: [
-                { target: { $in: ['students', 'Tất cả sinh viên'] } },
+                { target: { $in: ['all', 'students', 'Tất cả sinh viên', 'Tất cả'] } },
                 { recipient_codes: studentCode }
             ]
         }).sort({ createdAt: -1 });
@@ -120,7 +120,7 @@ exports.uploadDocument = async (req, res) => {
                 return res.status(400).json({ success: false, message: 'Không tìm thấy sinh viên thuộc nhóm nhận tài liệu.' });
             }
         } else if (role === 'ADMIN') {
-            if (!['Tất cả sinh viên', 'Tất cả giảng viên'].includes(target)) {
+            if (!['Tất cả sinh viên', 'Tất cả giảng viên', 'Tất cả'].includes(target)) {
                 discardFile();
                 return res.status(400).json({ success: false, message: 'Đối tượng nhận tài liệu không hợp lệ.' });
             }
@@ -173,7 +173,9 @@ exports.uploadDocument = async (req, res) => {
                 if (role === 'LECTURER') {
                     await Notification.insertMany(recipientCodes.map(recipient_code => ({ ...notificationBase, recipient_code })));
                 } else {
-                    const notificationTarget = target === 'Tất cả giảng viên' ? 'lecturers' : 'students';
+                    const notificationTarget = target === 'Tất cả'
+                        ? 'all'
+                        : (target === 'Tất cả giảng viên' ? 'lecturers' : 'students');
                     await Notification.create({ ...notificationBase, target: notificationTarget });
                 }
         }
