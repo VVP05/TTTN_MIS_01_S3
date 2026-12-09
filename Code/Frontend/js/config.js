@@ -20,7 +20,7 @@ const authStorageKeys = ["studentAuth", "lecturerAuth", "adminAuth"];
 const authSessionIdKey = "authSessionId";
 const authLastActivityKey = "authLastActivityAt";
 const authSessionIdPattern = /^[a-f0-9]{32}$/i;
-const authIdleTimeoutMs = 5 * 60 * 1000;
+const authIdleTimeoutMs = 10 * 60 * 1000;
 let authIdleTimer = null;
 let lastAuthActivityWrite = 0;
 
