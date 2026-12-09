@@ -331,3 +331,64 @@ window.renderLecturerSemesterOptions = function (selectEl, semesters = [], selec
     selectEl.value = resolved;
     return resolved;
 };
+
+// Tự động đổi href sang Clean URL khi chạy qua Express/Render (không ảnh hưởng Live Server local)
+(function setupCleanUrlLinks() {
+    const isStaticLiveServer = localHosts.has(window.location.hostname) &&
+        window.location.port !== "" &&
+        window.location.port !== "5000";
+    if (isStaticLiveServer) return;
+
+    const cleanRouteMap = new Map([
+        ["/html/auth/index.html", "/login"],
+        ["/html/auth/force-change-password.html", "/force-change-password"],
+        ["/html/auth/reset-password.html", "/reset-password"],
+        ["/html/auth/change-password.html", "/change-password"],
+        ["/html/student/student-dashboard.html", "/student"],
+        ["/html/student/my-topic.html", "/student/my-topic"],
+        ["/html/student/work-schedule.html", "/student/schedule"],
+        ["/html/lecturer/lecturer-dashboard.html", "/lecturer"],
+        ["/html/lecturer/lecturer-topics.html", "/lecturer/topics"],
+        ["/html/lecturer/lecturer-groups.html", "/lecturer/groups"],
+        ["/html/lecturer/lecturer-milestones.html", "/lecturer/milestones"],
+        ["/html/lecturer/lecturer-schedule.html", "/lecturer/schedule"],
+        ["/html/lecturer/lecturer-docs.html", "/lecturer/docs"],
+        ["/html/lecturer/lecturer-notifications.html", "/lecturer/notifications"],
+        ["/html/lecturer/lecturer-settings.html", "/lecturer/settings"],
+        ["/html/lecturer/lecturer-progress-detail.html", "/lecturer/progress-detail"],
+        ["/html/admin/admin-dashboard.html", "/admin"],
+        ["/html/admin/admin-students.html", "/admin/students"],
+        ["/html/admin/admin-lecturers.html", "/admin/lecturers"],
+        ["/html/admin/admin-teams.html", "/admin/teams"],
+        ["/html/admin/admin-semesters.html", "/admin/semesters"],
+        ["/html/admin/admin-milestones.html", "/admin/milestones"],
+        ["/html/admin/admin-documents.html", "/admin/documents"],
+        ["/html/admin/admin-notifications.html", "/admin/notifications"],
+        ["/html/admin/admin-logs.html", "/admin/logs"],
+        ["/html/shared/notifications.html", "/notifications"],
+        ["/html/shared/guidelines.html", "/guidelines"]
+    ]);
+
+    const rewriteLinks = (root = document) => {
+        root.querySelectorAll("a[href]").forEach(anchor => {
+            const rawHref = anchor.getAttribute("href");
+            if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) return;
+            try {
+                const resolvedUrl = new URL(rawHref, document.baseURI);
+                if (resolvedUrl.origin !== window.location.origin) return;
+                const cleanPath = cleanRouteMap.get(resolvedUrl.pathname);
+                if (cleanPath) {
+                    anchor.setAttribute("href", `${cleanPath}${resolvedUrl.search}${resolvedUrl.hash}`);
+                }
+            } catch {
+                // Bỏ qua URL không hợp lệ
+            }
+        });
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => rewriteLinks());
+    } else {
+        rewriteLinks();
+    }
+})();

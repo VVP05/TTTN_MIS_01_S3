@@ -8,15 +8,18 @@
     }
 
     const role = String(activeAuth?.user?.role || "").toUpperCase();
-    const targetPath = role === "STUDENT"
-        ? "/student/work-schedule.html"
+    const targetPaths = role === "STUDENT"
+        ? ["/student/work-schedule.html", "/student/schedule"]
         : role === "LECTURER"
-            ? "/lecturer/lecturer-groups.html"
+            ? ["/lecturer/lecturer-groups.html", "/lecturer/groups"]
             : null;
-    if (!targetPath) return;
+    if (!targetPaths) return;
 
     const targetLink = Array.from(document.querySelectorAll(".sidebar-menu a"))
-        .find(link => new URL(link.getAttribute("href"), document.baseURI).pathname.endsWith(targetPath));
+        .find(link => {
+            const pathname = new URL(link.getAttribute("href"), document.baseURI).pathname;
+            return targetPaths.some(p => pathname.endsWith(p));
+        });
     if (!targetLink) return;
 
     let badge = targetLink.querySelector(".chat-sidebar-unread-badge");

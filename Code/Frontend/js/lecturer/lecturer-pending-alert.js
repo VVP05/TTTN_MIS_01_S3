@@ -11,7 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const lecturerCode = encodeURIComponent(user.user_code);
     const topicLinks = document.querySelectorAll(
-        '.sidebar-menu a[href="lecturer-topics.html"], .menu-item a[href="lecturer-topics.html"]'
+        '.sidebar-menu a[href="lecturer-topics.html"], .menu-item a[href="lecturer-topics.html"], .sidebar-menu a[href="/lecturer/topics"], .menu-item a[href="/lecturer/topics"]'
     );
     const notificationBells = document.querySelectorAll(".notification-btn");
 
@@ -43,7 +43,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     result.hasPendingReview ? "Có đề tài cần duyệt" : "Xem thông báo"
                 );
                 bell.title = result.hasPendingReview ? "Có đề tài cần duyệt" : "Xem thông báo";
-                bell.href = result.hasPendingReview ? "lecturer-topics.html" : bell.dataset.defaultHref;
+                bell.href = result.hasPendingReview
+                    ? (window.resolveAppRoute?.("/lecturer/topics", "lecturer-topics.html") || "lecturer-topics.html")
+                    : bell.dataset.defaultHref;
             });
         } catch (error) {
             console.warn("Không thể kiểm tra đề tài cần duyệt:", error.message);
