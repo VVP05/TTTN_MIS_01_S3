@@ -12,6 +12,10 @@ function normalizeText(value) {
         .trim();
 }
 
+function pickEmoji(pool) {
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
 function getInstantReply(rawMessage) {
     const text = normalizeText(rawMessage);
     if (!text) return null;
@@ -21,17 +25,17 @@ function getInstantReply(rawMessage) {
         /^(?:hi|hello|hey|alo|chao|xin chao)\b/.test(text) ||
         /\b(?:bot oi|peanuts oi|bi oi|chao ban|chao peanuts|chao bi|hi peanuts|hi bi|hello peanuts|hello bi|co ai khong|ban oi)\b/.test(text)
     ) {
-        return 'Chào bạn! Mình là Peanuts - Trợ lý đề tài TTTN ✨ Bạn cần hỗ trợ hướng dẫn đăng ký đề tài, cách nộp bài hay tìm gợi ý đề tài nè?';
+        return `Chào bạn! Mình là Peanuts - Trợ lý đề tài TTTN ${pickEmoji(['👋', '😊', '✨', '🌷'])} Bạn cần hỗ trợ hướng dẫn đăng ký đề tài, cách nộp bài hay tìm gợi ý đề tài nè?`;
     }
 
     // 2. Cảm ơn
     if (/\b(?:cam on|thanks|thank you|thx|tks|ty)\b/.test(text)) {
-        return 'Không có gì nè! Nếu cần tư vấn thêm về đề tài hay cách dùng hệ thống thì cứ nhắn Peanuts bất cứ lúc nào nhé ✨';
+        return `Không có gì nè! Nếu cần tư vấn thêm về đề tài hay cách dùng hệ thống thì cứ nhắn Peanuts bất cứ lúc nào nhé ${pickEmoji(['💛', '🌟', '🙌', '😊', '✨'])}`;
     }
 
     // 3. Phản hồi xác nhận / OK
     if (/^(?:(?:da|oke|ok|okay|roi|duoc|vang|um|uh)[\s,]*)+(?:(?:ban|peanuts|bi|nha|nhe|ạ)[\s,]*)?$/.test(text)) {
-        return 'Dạ, khi nào cần hỗ trợ gì thêm bạn cứ nhắn Peanuts nhé! Chúc bạn hoàn thành kỳ thực tập thật xuất sắc 💪';
+        return `Dạ, khi nào cần hỗ trợ gì thêm bạn cứ nhắn Peanuts nhé! Chúc bạn hoàn thành kỳ thực tập thật xuất sắc ${pickEmoji(['💪', '🚀', '🎓', '🌟'])}`;
     }
 
     // 4. Hướng dẫn Đăng ký đề tài
@@ -44,7 +48,7 @@ function getInstantReply(rawMessage) {
             '1. Vào mục "Đăng ký đề tài" ở menu bên trái.\n' +
             '2. Nếu là Trưởng nhóm: Chọn Giảng viên hướng dẫn, thêm mã MSSV thành viên (nếu có nhóm), rồi chọn đề tài GV gợi ý hoặc tự điền tên đề tài mới.\n' +
             '3. Nếu là Thành viên: Nhập MSSV Trưởng nhóm để gửi yêu cầu gia nhập nhóm.\n' +
-            '4. Nhấn "Gửi Đăng Ký Đề Tài" để hoàn tất và chờ Giảng viên phê duyệt nhé!';
+            `4. Nhấn "Gửi Đăng Ký Đề Tài" để hoàn tất và chờ Giảng viên phê duyệt nhé! ${pickEmoji(['📝', '📌', '✅'])}`;
     }
 
     // 5. Hướng dẫn Nộp bài / Nộp báo cáo
@@ -52,7 +56,7 @@ function getInstantReply(rawMessage) {
         return 'Để nộp báo cáo tiến độ thực tập:\n' +
             '1. Vào mục "Đề tài của tôi" ở menu bên trái (sau khi đề tài đã được GVHD duyệt và mở mốc).\n' +
             '2. Chọn mốc báo cáo đang mở -> nhấn "Thêm bài nộp" -> "Thêm tệp". Hệ thống hỗ trợ tệp PDF, DOC, DOCX, ZIP, RAR tối đa 25 MB.\n' +
-            '3. Nhấn "Lưu thay đổi" để lưu bản nháp, sau đó nhấn "Nộp bài" để gửi chính thức cho Giảng viên hướng dẫn chấm nhé!';
+            `3. Nhấn "Lưu thay đổi" để lưu bản nháp, sau đó nhấn "Nộp bài" để gửi chính thức cho Giảng viên hướng dẫn chấm nhé! ${pickEmoji(['📄', '📤', '✅'])}`;
     }
 
     // 6. Thời hạn / Hạn nộp / Hạn chót
@@ -60,7 +64,7 @@ function getInstantReply(rawMessage) {
         return 'Về thời hạn trong hệ thống:\n' +
             '- Thời hạn đăng ký đề tài: Bạn xem trực tiếp tại thông báo màu xanh trên đầu trang "Đăng ký đề tài".\n' +
             '- Hạn nộp báo cáo từng mốc: Xem chi tiết trong từng mốc tại trang "Đề tài của tôi".\n' +
-            'Mỗi học kỳ và mỗi giảng viên sẽ có lịch cụ thể, bạn chú ý theo dõi để không bị trễ hạn nhé!';
+            `Mỗi học kỳ và mỗi giảng viên sẽ có lịch cụ thể, bạn chú ý theo dõi để không bị trễ hạn nhé! ${pickEmoji(['⏰', '📅', '📌'])}`;
     }
 
     // 7. Nhóm / Thành viên / Ghép nhóm
@@ -68,12 +72,12 @@ function getInstantReply(rawMessage) {
         return 'Về quy định nhóm thực tập:\n' +
             '- Trưởng nhóm: Nhập MSSV của các thành viên khi tạo đơn đăng ký đề tài.\n' +
             '- Thành viên: Chọn vai trò "Thành viên" và nhập MSSV Trưởng nhóm để gửi yêu cầu tham gia.\n' +
-            'Sau khi Trưởng nhóm gửi đề tài thành công, nhóm sẽ cùng theo dõi tiến độ và nộp bài chung trên hệ thống.';
+            `Sau khi Trưởng nhóm gửi đề tài thành công, nhóm sẽ cùng theo dõi tiến độ và nộp bài chung trên hệ thống. ${pickEmoji(['👥', '🤝', '✨'])}`;
     }
 
     // 8. Đổi mật khẩu / Tài khoản
     if (/\b(?:doi mat khau|quen mat khau|cai dat tai khoan|thong tin ca nhan|so dien thoai)\b/.test(text)) {
-        return 'Để đổi mật khẩu hoặc cập nhật số điện thoại liên hệ, bạn hãy vào mục "Cài đặt tài khoản" ở cuối menu bên trái nhé!';
+        return `Để đổi mật khẩu hoặc cập nhật số điện thoại liên hệ, bạn hãy vào mục "Cài đặt tài khoản" ở cuối menu bên trái nhé! ${pickEmoji(['🔐', '⚙️', '😊'])}`;
     }
 
     // 9. Easter egg: Admin / Tác giả / Người tạo ra website

@@ -90,11 +90,27 @@ function buildSystemPrompt(profile, topics) {
         })))
         : 'Kho hiện chưa có đề tài đang mở.';
 
-    return `Bạn là Peanuts - trợ lý hướng dẫn TTTN cho sinh viên. Trả lời trực tiếp bằng tiếng Việt, thân thiện, ngắn gọn (dưới 150 từ), không dùng markdown hoa mỹ.
+    return `Bạn là Peanuts - trợ lý hướng dẫn TTTN cho sinh viên. Trả lời trực tiếp bằng tiếng Việt, thân thiện, ngắn gọn (dưới 150 từ), không dùng markdown hoa mỹ; có thể dùng 1-2 emoji dễ thương phù hợp ngữ cảnh (ví dụ: 🎓, 💡, 🚀, 📌, 📝, 😊, 🙌, ✨) và thay đổi tự nhiên.
 Hồ sơ SV: ngành=${profile.major || 'chưa rõ'}; kỹ năng=${profile.skills || 'chưa rõ'}; sở thích=${profile.interests || 'chưa rõ'}.
 ${studentWorkflowGuide}
 Đề tài tham khảo: ${topicContext}
 Nếu SV hỏi gợi ý đề tài: đề xuất 1-2 hướng phù hợp ngành/kỹ năng, nêu công nghệ cần chuẩn bị. Tuyệt đối không tự suy luận nội bộ, không dùng tiếng Trung/Nhật/Anh dài dòng, chỉ xuất câu trả lời cho sinh viên.`;
+}
+
+function decorateAiReply(reply, query = '') {
+    const text = String(reply || '').trim();
+    if (!text) return text;
+    if (/\p{Extended_Pictographic}/u.test(text)) return text;
+
+    const normalized = normalizeTopicSearchText(query);
+    let pool = ['😊', '🌟', '✨', '💛', '🙌'];
+    if (/\b(de tai|y tuong|goi y|nganh|cong nghe|web|app|ai|du an)\b/.test(normalized)) {
+        pool = ['💡', '🚀', '🎓', '💻'];
+    } else if (/\b(nop|han|moc|dang ky|huong dan|quy trinh)\b/.test(normalized)) {
+        pool = ['📝', '📌', '✅', '⏰'];
+    }
+    const emoji = pool[Math.floor(Math.random() * pool.length)];
+    return `${text} ${emoji}`;
 }
 
 exports.chatWithStudentAdvisor = async (req, res) => {
@@ -150,7 +166,7 @@ exports.chatWithStudentAdvisor = async (req, res) => {
                 if (geminiReply) {
                     return res.status(200).json({
                         success: true,
-                        reply: geminiReply,
+                        reply: decorateAiReply(geminiReply, message),
                         provider: 'gemini-flash'
                     });
                 }
@@ -166,7 +182,7 @@ exports.chatWithStudentAdvisor = async (req, res) => {
                 if (groqReply) {
                     return res.status(200).json({
                         success: true,
-                        reply: groqReply,
+                        reply: decorateAiReply(groqReply, message),
                         provider: 'groq'
                     });
                 }
@@ -187,7 +203,7 @@ exports.chatWithStudentAdvisor = async (req, res) => {
         const reply = await getOllamaChatCompletion(messages);
         return res.status(200).json({
             success: true,
-            reply,
+            reply: decorateAiReply(reply, message),
             provider: 'ollama'
         });
     } catch (error) {
